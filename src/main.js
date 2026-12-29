@@ -28,7 +28,7 @@ import { createKeyRelocation } from './keyRelocation.js';
 import { createDetector } from './detector.js';
 import { createFinale } from './finale.js';
 import { AUDIO_CREDITS } from './generated/audioClips.js';
-import { IMAGE_CREDITS } from './generated/imageAssets.js';
+import { IMAGE_CREDITS, setupFront, weatherSurfaces } from './noir.js';
 
 // Error collection for diagnostics
 const errors = [];
@@ -44,7 +44,7 @@ const startBtn = document.getElementById('startBtn');
 const promptEl = document.getElementById('prompt');
 const subtitleEl = document.getElementById('subtitle');
 const zoneEl = document.getElementById('zoneLabel');
-const hintEl = document.getElementById('hints');
+const front = setupFront(overlay, startBtn);
 const vignetteFallback = document.getElementById('cssVignette');
 const lensCanvas = document.getElementById('lens');
 const lensCtx = lensCanvas.getContext('2d');
@@ -93,6 +93,7 @@ scene.add(camera);
 
 // ---------------- Shared Context ----------------
 const { T, M } = buildTextures();
+weatherSurfaces(M);
 const batch = new Batcher(M, scene);
 const world = new SpatialWorld(4);
 
@@ -104,6 +105,7 @@ const ctx = {
   materialCache: new Map(),
   audio: new AudioEngine(),
   notify: null, onSoundAt: null,
+  get detailedHints() { return front.detailed; },
   playerPos: null, player: null,
   hooks: { clap: [], noise: [], fullDarkEnter: [], fullDarkExit: [], fullDarkTick: [], unlockRoom: [], pickupKey: [], win: [] },
   dynAabbs: [], dynCapsules: []
@@ -132,7 +134,7 @@ ctx.notify = (text, dur = 3.2, priority = false) => {
   }
   lastNotifyTime = tNow;
   lastSubtitle = text;
-  subtitleEl.textContent = text;
+  subtitleEl.textContent = text.replace(/^［|］$/g, '');
   subtitleEl.style.opacity = '1';
   subtitleTimer = dur;
 };
@@ -343,23 +345,24 @@ function requestLock() {
 }
 
 let firstGameStart = true;
-function startGame() {
+function startGame(fromPreset = false) {
   ctx.audio.init();
   state = 'playing';
   overlay.style.display = 'none';
+  front.reset();
   if (firstGameStart) {
     firstGameStart = false;
     player.flashOn = true;
+    if (!fromPreset) ctx.notify('院门锁了。单元门旁有张纸条。', 4);
   }
   requestLock();
-  if (subtitleTimer <= 0) ctx.notify('［先去院子找第一把钥匙（花坛 / 绿信箱 / 杂物箱）］', 4.5);
 }
 
-startBtn.addEventListener('click', startGame);
+startBtn.addEventListener('click', () => startGame());
 document.querySelectorAll('[data-preset]').forEach(btn => {
   btn.addEventListener('click', () => {
     applyPreset(btn.dataset.preset);
-    startGame();
+    startGame(true);
   });
 });
 document.querySelectorAll('[data-q]').forEach(btn => {
@@ -417,6 +420,10 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (state === 'menu' && !game.modalOpen) {
+    if (e.code === 'Escape') front.reset();
+    return;
+  }
   if (game.modalOpen) {
     if (!e.repeat && ['Escape', 'Tab', 'KeyE', 'Space', 'Enter'].includes(e.code)) {
       e.preventDefault();
@@ -459,9 +466,7 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'KeyG') { if (ctx.detector3) ctx.detector3.toggle(); }
     else if (e.code === 'Space') player.jump();
     else if (e.code === 'KeyH') {
-      document.getElementById('survivalPanel')?.classList.toggle('hidden');
-      document.getElementById('questPanel')?.classList.toggle('hidden');
-      hintEl.classList.toggle('hidden');
+      front.toggle();
     }
   }
   player.keys.add(e.code);
@@ -506,8 +511,7 @@ function isBlockedLOS(fromV, toV, ignoreDoor) {
 function updateInteractPrompt() {
   if (state !== 'playing' || game.modalOpen) { promptEl.style.opacity = '0'; currentInteract = null; return; }
   if (game.hide && game.hide.inCabinet) {
-    promptEl.textContent = '[E] 离开柜子 · 按住 C 憋住呼吸';
-    promptEl.style.opacity = '1';
+    promptEl.style.opacity = '0';
     currentInteract = null;
     return;
   }
@@ -565,7 +569,7 @@ function updateInteractPrompt() {
   }
   currentInteract = info;
   if (info) {
-    promptEl.textContent = info.text;
+    promptEl.textContent = front.prompt(info, game);
     promptEl.style.opacity = '1';
   } else {
     promptEl.style.opacity = '0';
@@ -850,6 +854,7 @@ function stepLogic(dt, countRealInput = true, skipPrompt = false) {
     if (subtitleTimer <= 0) subtitleEl.style.opacity = '0';
   }
 
+  front.update(game, player);
   zoneEl.textContent = envInfo.label;
   modeBadge.textContent = player.mode === 'fly' ? '自由观景 (V 返回步行)' : (player.hidden ? '躲在柜子里' : (player.flashOn ? '步行 · 手电开' : '步行探索'));
   if (!skipPrompt) updateInteractPrompt();
@@ -874,6 +879,7 @@ function loop(now) {
   const dt = Math.min(0.05, Math.max(0.001, rawDt));
   fpsAvg += ((1 / Math.max(rawDt, 0.001)) - fpsAvg) * 0.05;
 
+  if (startedOnce && state === 'menu') return;
   stepLogic(dt, true);
   renderFrame(dt);
 

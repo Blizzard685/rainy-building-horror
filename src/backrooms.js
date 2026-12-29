@@ -1419,7 +1419,7 @@ export function buildBackrooms(ctx) {
               if (!state.discovered) {
                 state.discovered = true;
                 state.visits++;
-                if (g.addNoteToLog) g.addNoteToLog('不存在的门后空间', '楼里突然多出来的门后是一片根本不该存在的空间：一边像一整层潮湿发黄的旧居民楼（不存在的楼层），另一边是一间套一间的不存在房间，两边的走廊互相连通。里面有电池和老物件。每间入口厅里都有一扇写着「回楼道」的铁门，走近或按 E 就能回到楼里原来的门边；若你还带着没捡的钥匙或有门留着，出口门会替你留着，否则一旦楼里恢复照明、你又不在里面，那扇多出来的门就会从墙上消失。', 'place');
+                if (g.addNoteToLog) g.addNoteToLog('门牌抄错了？', '两条走廊是通的。我兜了一圈，又走回了同一扇铁门。门上写着「回楼道」。', 'place');
               }
               if (ctx.fireHook) ctx.fireHook('backroomsEnter', { portalId: p.id, kind: p.kind });
               break;

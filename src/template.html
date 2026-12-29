@@ -20,29 +20,7 @@
   #prompt { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); padding: 8px 16px; border-radius: 4px; background: rgba(8,12,18,0.68); border: 1px solid rgba(210,180,120,0.25); color: #ecdcb8; font-size: 14px; letter-spacing: 1px; opacity: 0; transition: opacity 0.18s; box-shadow: 0 4px 18px rgba(0,0,0,0.45); white-space: nowrap; }
   #subtitle { position: absolute; left: 50%; bottom: 5.5%; transform: translateX(-50%); max-width: 80%; text-align: center; font-family: "KaiTi", "STKaiti", "SimSun", serif; font-style: italic; font-size: 17px; color: rgba(216,210,192,0.86); text-shadow: 0 1px 6px #000, 0 0 14px rgba(0,0,0,0.9); opacity: 0; transition: opacity 0.9s; letter-spacing: 1.2px; }
 
-  #overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 35%, rgba(20,32,46,0.78), rgba(4,7,11,0.92)); backdrop-filter: blur(7px); padding: 20px; }
-  .card { width: 780px; max-width: 96vw; max-height: 94vh; overflow-y: auto; background: linear-gradient(160deg, rgba(18,25,33,0.94), rgba(10,14,20,0.96)); border: 1px solid rgba(160,140,95,0.24); border-radius: 8px; padding: 30px 36px 26px; box-shadow: 0 24px 80px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04); }
-  .eyebrow { font-size: 11px; letter-spacing: 4px; color: #9d8a62; text-transform: uppercase; margin-bottom: 8px; }
-  h1 { margin: 0 0 6px; font-family: "Songti SC", "STSong", "SimSun", serif; font-weight: 600; font-size: 36px; letter-spacing: 5px; color: #e8e2d2; }
-  .poem { margin: 0 0 18px; font-family: "KaiTi", "STKaiti", "SimSun", serif; font-size: 15px; color: #93a1ad; letter-spacing: 2px; }
-  .desc { font-size: 13px; line-height: 1.8; color: #aab4be; margin-bottom: 20px; padding-left: 12px; border-left: 2px solid rgba(176,132,66,0.45); }
-  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 24px; font-size: 12.5px; color: #b8c1c9; margin-bottom: 20px; }
-  .controls div { display: flex; align-items: baseline; gap: 8px; }
-  kbd { display: inline-block; min-width: 24px; padding: 2px 7px; font-family: Consolas, monospace; font-size: 11px; text-align: center; color: #ead9b5; background: rgba(255,240,200,0.07); border: 1px solid rgba(210,180,120,0.28); border-bottom-width: 2px; border-radius: 3px; }
-  .row-title { font-size: 12px; color: #8d99a5; letter-spacing: 2px; margin: 12px 0 8px; }
-  .presets { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 16px; }
   button { cursor: pointer; font-family: inherit; }
-  .chip { background: rgba(255,255,255,0.045); color: #c8d0d8; border: 1px solid rgba(255,255,255,0.11); border-radius: 4px; padding: 6px 11px; font-size: 12px; transition: all 0.15s; }
-  .chip:hover { background: rgba(216,168,88,0.16); border-color: rgba(216,168,88,0.45); color: #f1dfb8; }
-  .chip.active { background: rgba(216,168,88,0.24); border-color: #d4a859; color: #ffe6b3; }
-  .settings { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; font-size: 12px; color: #a5b0ba; margin-bottom: 22px; }
-  .settings label { display: flex; align-items: center; gap: 8px; }
-  input[type=range] { width: 96px; accent-color: #c49a52; }
-  .qbtns { display: inline-flex; gap: 5px; }
-  #startBtn { width: 100%; padding: 14px 20px; font-size: 16px; letter-spacing: 4px; color: #18140c; background: linear-gradient(180deg, #dfbc76, #b88b42); border: none; border-radius: 5px; font-weight: 700; box-shadow: 0 6px 24px rgba(200,150,60,0.25); transition: filter 0.15s; }
-  #startBtn:hover { filter: brightness(1.1); }
-  .footnote { margin-top: 12px; font-size: 11px; color: #6f7b86; text-align: center; letter-spacing: 1px; }
-
   #survivalPanel { position: absolute; top: 42px; left: 24px; width: 252px; padding: 11px 13px; background: rgba(6,10,15,0.62); border: 1px solid rgba(190,165,110,0.18); border-radius: 6px; backdrop-filter: blur(3px); }
   .bar-row { margin-bottom: 8px; }
   .bar-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; color: rgba(218,224,230,0.86); margin-bottom: 4px; }
@@ -113,6 +91,7 @@
   #surveyRooms:empty { display: none; }
   #surveyStatus { color: #e9c890; }
   #surveyModal output { font-variant-numeric: tabular-nums; }
+  /*__NOIR__*/
 </style>
 </head>
 <body>
@@ -122,6 +101,7 @@
 
 <div id="hud">
   <div id="crosshair"></div>
+  <div id="cell" aria-label="手电余量"><i></i><span></span></div>
   <div id="zoneLabel">安居里 12 栋</div>
   <div id="modeBadge">步行探索</div>
   <div id="hints">Q 拍手 · F 手电 · E 翻找/躲柜 · R 换电 · C 憋气 · G 探测仪 · Tab 线索 · B 勘查图 · H 面板</div>
@@ -144,7 +124,7 @@
     <div id="objectiveText">去院子里找第一把钥匙</div>
     <div id="qFoot">按 Tab 打开线索本与钥匙串 · 家具上的黄色便签指向藏钥匙处</div>
   </div>
-  <div id="darkBanner">完全黑暗 · 只剩雷电</div>
+  <div id="darkBanner">电池耗尽</div>
   <div id="stolenBanner"></div>
   <div id="finaleBanner"></div>
   <div id="safeBanner"></div>
@@ -154,7 +134,7 @@
     <div id="hideStatus" style="margin-top:6px;margin-bottom:0">按住 C 憋气 · 按 E 离开柜子</div>
   </div>
   <div id="detectorPanel">
-    <div style="font-weight:700">盖革探测仪 · 工作中（G 关闭）</div>
+    <div style="font-weight:700">探测仪　G</div>
     <div class="det-track"><div id="detectorRateFill"></div></div>
     <div id="detectorHint" style="font-size:11px;color:#c6b978">探测当前可达的钥匙 · 响声会暴露你</div>
   </div>
@@ -164,27 +144,39 @@
 <div id="hurtFlash"></div>
 
 <div id="overlay">
-  <div class="card">
-    <div class="eyebrow">THUNDERSTORM · SURVIVAL ESCAPE · KEY CHAIN</div>
-    <h1>安居里 · 雷雨夜</h1>
-    <p class="poem">“楼道里的门一扇扇锁死。链子上最后一把钥匙，能开院子的铁大门。”</p>
-    <div class="desc">
-      雷雨夜，这栋楼的大门锁死了。<b>先在院子里找第一把钥匙</b>，顺着各户玄关信报袋和黄色便签一路找，最后一把是<b>「院子大门的钥匙」</b>——拿到它全屋冒红光、楼上的东西会追下来，跑到院子南墙铁大门开门逃出去就是通关。<br>
-      每户有 3–7 个大房间。手电初始 <b>15 分钟</b>电，每节电池换 <b>6 分钟</b>；关掉手电后拍手照样能亮声控灯（30 分钟内老化到不亮）。手电彻底没电又没备用电池时陷入全黑，有微弱夜光能摸路，黑暗里会出事：听见不对劲就钻进柜子，按住 <b>C</b> 憋气。
-    </div>
-    <div class="controls">
-      <div><kbd>W A S D</kbd><span>行走 / 爬楼梯（Shift 快走）</span></div>
-      <div><kbd>E / 左键</kbd><span>翻找 / 开门开锁 / 躲进柜子或出柜 / 读纸条</span></div>
-      <div><kbd>Q</kbd><span>拍手 → 点亮声控灯（也会惊动某些东西）</span></div>
-      <div><kbd>C</kbd><span>躲在柜子里时长按：憋住呼吸</span></div>
-      <div><kbd>F</kbd><span>手电筒开关（无电无备用电池时打不开）</span></div>
-      <div><kbd>R</kbd><span>装入一节备用电池（电量 +6 分钟）</span></div>
-      <div><kbd>G</kbd><span>开关盖革探测仪（藏在不存在房间的密室里）</span></div>
-      <div><kbd>Tab / B</kbd><span>线索本 / 勘查图（回看足迹、标记房间）</span></div>
-      <div><kbd>Space / V</kbd><span>轻跳 / 自由观景模式（参观用）</span></div>
-    </div>
-
-    <div class="row-title">观景传送（仅参观看风景用，不会替你解锁门锁；正常通关请直接点下方按钮从院子开始）</div>
+  <svg width="0" height="0" aria-hidden="true"><filter id="weathered">
+    <feTurbulence type="fractalNoise" baseFrequency=".38" numOctaves="3" result="grain"/>
+    <feDisplacementMap in="SourceGraphic" in2="grain" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+  </filter></svg>
+  <div class="rain" aria-hidden="true"></div>
+  <main id="front">
+    <div class="address">安居里 <i></i> 十二栋</div>
+    <h1>雷雨夜<span>老楼</span></h1>
+    <nav>
+      <button id="startBtn">进入院子</button>
+      <button data-page="guide">操作</button>
+      <button data-page="preferences">设置</button>
+      <button data-page="visit">观景</button>
+    </nav>
+  </main>
+  <div id="drawer" hidden>
+    <section id="guide" hidden>
+      <h2>操作</h2>
+      <p>院门从里面锁上了。单元门旁的木架上，压着一张纸条。</p>
+      <dl>
+        <dt>W A S D　Shift　空格</dt><dd>移动　奔跑　跳跃</dd>
+        <dt>E 或左键</dt><dd>开门、翻找、拾取、进出柜子</dd>
+        <dt>F　R</dt><dd>开关手电　更换电池</dd>
+        <dt>Q　C</dt><dd>拍手亮灯　柜内按住憋气</dd>
+        <dt>G　M</dt><dd>开关探测仪　静音</dd>
+        <dt>Tab　B　H</dt><dd>线索本　勘查图　详细提示</dd>
+        <dt>V　Esc</dt><dd>自由观景　返回菜单</dd>
+      </dl>
+      <p>按住鼠标可以拖动视角。打不开的户门，记下门牌号。</p>
+    </section>
+    <section id="visit" hidden>
+      <h2>观景</h2>
+      <p>选择地点会直接移动到那里，门锁保持原状。</p>
     <div class="presets">
       <button class="chip" data-preset="courtyard">庭院雨中</button>
       <button class="chip" data-preset="gate">单元铁门</button>
@@ -199,7 +191,10 @@
       <button class="chip" data-preset="northView">北侧雨巷</button>
     </div>
 
-    <div class="settings">
+    </section>
+    <section id="preferences" hidden>
+      <h2>设置</h2>
+      <div class="settings">
       <span>画质</span>
       <div class="qbtns">
         <button class="chip" data-q="low">流畅</button>
@@ -210,8 +205,10 @@
       <label>灵敏度 <input id="sensSlider" type="range" min="0.0008" max="0.005" step="0.0002" value="0.0022"></label>
     </div>
 
-    <button id="startBtn">推开铁门 · 找钥匙逃出老楼</button>
-    <div class="footnote">建议佩戴耳机 · 点击按钮后锁定鼠标进行第一人称探索，Esc 随时暂停退出 · 若浏览器限制锁定，可按住鼠标拖动环视</div>
+
+      <label class="assistance"><input type="checkbox" id="detailsToggle"> 常显目标、电量和操作提示（H）</label>
+    </section>
+    <button id="goBack">←　返回</button>
   </div>
 </div>
 
@@ -238,14 +235,14 @@
   <div class="paper-sheet">
     <h3 id="noteTitle">纸条</h3>
     <div id="noteBody"></div>
-    <div class="btn-row"><button id="noteCloseBtn" class="btn-main">收好纸条（Esc / E 继续）</button></div>
+    <div class="btn-row"><button id="noteCloseBtn" class="btn-main">收好　E</button></div>
   </div>
 </div>
 
 <div id="journalModal" class="modal-mask">
   <div class="dark-panel">
-    <h2>线索本与钥匙串</h2>
-    <div style="font-size:12px;color:#95a2ae">点选分类回看记录，时间从本局开始计算。按 Tab / Esc 关闭。</div>
+    <h2>安居里　/　线索本</h2>
+    <div style="font-size:12px;color:#95a2ae"><span id="journalGoal"></span></div>
     <div class="journal-grid">
       <div>
         <div id="journalKeys"></div>
@@ -256,13 +253,13 @@
         <div id="journalClues"></div>
       </div>
     </div>
-    <div class="btn-row"><button id="journalCloseBtn" class="btn-main">返回探索（Tab / Esc）</button></div>
+    <div class="btn-row"><button id="journalCloseBtn" class="btn-main">合上　Tab</button></div>
   </div>
 </div>
 
 <div id="winOverlay" class="modal-mask">
   <div class="dark-panel">
-    <div class="eyebrow" style="color:#c9a55a;letter-spacing:4px">ESCAPED THE BUILDING</div>
+    <div class="eyebrow" style="color:#c9a55a;letter-spacing:4px">安居里　十二栋</div>
     <h2>逃出生天 · 通关</h2>
     <div style="color:#aab6c2;font-size:13px;margin-top:4px">你推开院子大门，冲进了雷雨夜的街道。身后那栋老楼的红光，在雨里渐渐远了。</div>
     <div id="winStats"></div>

@@ -14,7 +14,7 @@
 
 ### 1.1 直接游玩（无需装环境）
 
-双击打开本目录下的 `雷雨夜老楼.html`（推荐最新版 Chrome / Edge 桌面浏览器），点击画面进入游戏并锁定鼠标即可游玩。
+双击打开本目录下的 `雷雨夜老楼.html`（推荐最新版 Chrome / Edge 桌面浏览器），选择「进入院子」开始游戏并锁定鼠标。操作说明、设置和观景点分别收在子菜单中。按 Esc 返回菜单时暂停探索计时。
 
 | 按键 | 功能 |
 | --- | --- |
@@ -28,9 +28,29 @@
 | `C`（或 `T`） | **柜内按住憋气**（停止呼吸声，憋气条缓慢下降，松开恢复；憋不住会大口喘气） |
 | `G` | **开关盖革探测仪**（在“不存在的房间”的密室中拾取后获得；靠近可探测钥匙点击变密，开启发声会惊动附近的东西；不拿也能通关） |
 | `B` | 展开或收起安居里勘查图，查看本局已走过的房间、标注和足迹。也可按 `Esc` 收图。 |
-| `Tab` | 打开「线索本与钥匙串」（户门锁状态、读过的纸条与便签、被拿走的钥匙去向，按分类与本局记录时间回查已知线索，以及可展开的 **49 项图像/音频素材来源与许可清单**） |
-| `H` | 显示 / 隐藏 HUD 面板 |
+| `Tab` | 打开「线索本与钥匙串」（户门锁状态、读过的纸条与便签、被拿走的钥匙去向，按分类与本局记录时间回查已知线索，以及可展开的 **51 项图像/音频素材来源与许可清单**） |
+| `H` | 在精简和详细提示间切换，菜单「设置」中也可以切换。默认只常显电池图标和准星。 |
 | 纸条或线索本打开时 `Esc` / `E` / `Enter` / `Space` | 关闭当前弹窗 |
+
+<details>
+<summary>展开查看主菜单、楼道和线索本实机对照</summary>
+
+以下为本项目在 Chrome 中的本地截图，使用固定种子 20261225。楼道采用同一观景机位，新版等开场字幕淡出后拍摄。线索本填入示例记录以展示排版。
+
+| 改动前 | 改动后 |
+| --- | --- |
+| ![旧版主菜单](docs/noir/beforemenu.webp) | ![新版主菜单](docs/noir/finalmenu.webp) |
+| ![旧版三楼](docs/noir/beforehall.webp) | ![新版三楼](docs/noir/finalhall.webp) |
+
+![线索本示例](docs/noir/finalnotes.webp)
+
+</details>
+
+#### 雨夜界面与楼道异响
+
+开场先读单元门旁木架上的纸条。忘了去处可以按 Tab，线索本顶端写着当前目标。已开门牌划掉，有钥匙的门牌用红框标记。随身记录和素材清单收在左页下方。钥匙失窃、躲藏呼吸和南院门倒计时不依赖详细提示。
+
+菜单与显示逻辑见 `src/noir.js`、`src/noir.css`。全黑时的楼道足印见 `src/landingTrace.js`。它只在楼层平台产生，不占用六类事件的抽签位。视野内的落点会等待玩家移开目光，结束全黑时清理。开场和灰泥两张 WebP 的许可及打包方法见 [ASSETS.md](ASSETS.md)。
 
 #### 安居里勘查图
 
@@ -138,8 +158,8 @@
 - **只在完全黑暗（`game.fullDark`）激活**；找到电池装电或拿到备用电池退出全黑时 `cleanupAll()` 清掉全部活动记录与异变网格，传送门标记 `pendingRemoval` 并拆除：门体贴面、交互盒、门列表与装饰网格全部移除，原墙面网格与碰撞本身未被切改（传送门贴在原墙外侧，靠门洞交互传送进出异空间），因此拆除后完全恢复原墙面。若玩家或未拾取钥匙还在异空间内，`removePortal` 的安全守卫会暂缓拆除（`pendingRemoval` 保留），等玩家安全出来后才拆门，**绝不会把人或钥匙困死在异空间**。退出全黑并记录上次组合签名，**下一次进入全黑的组合不重复**（`comboSignature !== lastCombo` 已断言）。
 - 六类与权重：图像类（静态跳杀图 `jumpscare`、光影双画面 `dualImage`、挂画凝视 `gaze`）为高概率主力；空间/实体类（后室实体 `backroomsEntity`、不存在的房间/楼层 `impossibleRoom`、去过房间的异变 `roomMutation`）为低概率。`sampleWeights(600)` 实测视觉/空间权重比 > 2 且单次会话内 0 重复。
 - 各类表现与触发细节：
-  - **静态跳杀图**：手电锥内 < 9m 直视或雷电照亮时才 `revealed` 显形约 0.58s，随后消散；
-  - **光影双画面**：同一画框两幅内联纹理，全黑约 0.7s 后切到 `horror` 恐怖皮，重新开灯后仍保持 2.6～4s（`horrorHoldTimer`）再恢复，玩家能亲眼看到“灯亮后它变了”；
+  - **静态跳杀图**：手电锥内 < 9m 直视或雷电照亮时才 `revealed` 显形（手电 0.48 秒，闪电 0.26 秒），随后消散；
+  - **光影双画面**：同一画框两幅内联纹理，暗处满 0.7 秒且视线偏离超过 64 度时切到 `horror` 恐怖皮，重新开灯后仍保持 2.6～4s（`horrorHoldTimer`）再恢复，玩家能亲眼看到“灯亮后它变了”；
   - **挂画凝视**：CMA 真实古典肖像画，画内眼球层 `offsetX` 随玩家站在画左/右侧向对应方向偏移；
   - **后室实体**：3D 女鬼立像，靠近玩家（< 4.2m）或被手电持续直射（> 1.6s）会主动消失；
   - **不存在的房间/楼层**：**直接出现在楼内熟悉墙面上（传送门式开口）**，而不是天台或楼外独立门；门内是异空间房间，退出全黑后从原墙面消失、恢复墙面外观与碰撞；已做防困死处理（位置查询失败自动收回/不卡墙）。传送门内的密室藏有**探测仪**（见模块三）；
@@ -352,6 +372,8 @@ R.game.spareBatteries = 2; R.game.batterySeconds = 360; R.player.flashOn = true;
 
 ## 8. 自动化测试说明（`tests/`）
 
+用 `node tests/noirSmoke.mjs` 单页验证菜单、提示开关、素材清单、11 条入户后线索和足印停步与清理。
+
 用 `node tests/surveySmoke.mjs` 在普通模式单页验证 `src/survey.js` 的采样、回看与标注，以及 `src/surveyPlan.js` 的图纸交互和 PNG 导出。脚本用固定观察点检查东西户及阁楼，不走通关流程。
 
 测试依赖 **Node.js** 与 **`playwright-core`**（已在 `package.json` 依赖里）。测试全部调用本机已安装的 **Google Chrome**（通过 CDP 驱动，不下载 Chromium），路径默认写为 `C:\Program Files\Google\Chrome\Application\chrome.exe`（macOS/Linux 接手时改成 `which google-chrome` / `chromium` 的路径即可）。
@@ -373,7 +395,7 @@ R.game.spareBatteries = 2; R.game.batterySeconds = 360; R.player.flashOn = true;
 | 脚本 | 测什么 | 备注 / 当前已知状态 |
 | --- | --- | --- |
 | `urlHelper.mjs` | 统一导出 `gameUrl(seed, extra)`、`CHROME_PATH`、`CHROME_ARGS` | 第 4 轮新脚本都引用它，自动指向项目根目录当前的 `雷雨夜老楼.html`。 |
-| `round4ContractAudit.mjs` | 第 4 轮四模块 45 项契约断言 + 负向自检（全黑三条件、六类事件与同层挂载、权重、组合不重复、49 项素材来源、灯池白名单、拍手冷却与方位、3 柜躲满 60s 安全期、偷钥匙可达、探测仪规则、终局红光/上一层/10s/4.6 限速/E 射线开院门/跑出通关） | **种子 20261225 与 777777 均 `RESULT: ALL PASSED`（45/45，0 报错）**。可用 `SEED=xxx NO_PROXY=localhost node tests/round4ContractAudit.mjs` 换种子（结果写入 `tests/round4ContractAudit_result.json`）。 |
+| `round4ContractAudit.mjs` | 第 4 轮四模块 45 项契约断言 + 负向自检（全黑三条件、六类事件与同层挂载、权重、组合不重复、51 项素材来源、灯池白名单、拍手冷却与方位、3 柜躲满 60s 安全期、偷钥匙可达、探测仪规则、终局红光/上一层/10s/4.6 限速/E 射线开院门/跑出通关） | **种子 20261225 与 777777 均 `RESULT: ALL PASSED`（45/45，0 报错）**。可用 `SEED=xxx NO_PROXY=localhost node tests/round4ContractAudit.mjs` 换种子（结果写入 `tests/round4ContractAudit_result.json`）。 |
 | `portalSmoke.mjs` | “不存在的房间”楼内墙面传送门出现、进入、碰撞与退出全黑恢复原墙 | 最新构建 `ALL PASSED`，输出截图 `portal_*.png` / `smoke_*.png`。 |
 | `quickCheck.mjs` | 电池参数、房间数与面积、重叠数、藏柜房间覆盖、关手电有电拍手亮灯、30 分钟拍不亮、Ambient 微光与 4 张场景截图（含凝视） | 最新构建 `PAGE ERRORS: []`，结果写 `tests/quickCheck_result.json`。 |
 | `connectAudit.mjs` | 5 个固定种子的房间 A* 可达、复式夹层可达、跨户重叠、体积比审计 | 5 种子全过（`allFloorRoomsReachable / allMezzOk` 全 `true`，重叠 0，报错 0）。 |

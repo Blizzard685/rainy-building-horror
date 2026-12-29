@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeRng, aptInfo, APT_NUMS } from './constants3.js';
 import { interactDoor } from './doors.js';
 import { AUDIO_CREDITS } from './generated/audioClips.js';
-import { IMAGE_CREDITS } from './generated/imageAssets.js';
+import { IMAGE_CREDITS } from './noir.js';
 
 function fmtTime(sec) {
   sec = Math.max(0, Math.ceil(sec));
@@ -118,7 +118,7 @@ export function initGameplay(ctx, player, deps = {}) {
     B.addTube('ironDark', [lx + 0.18, 0, lz], [lx + 0.18, ly - 0.04, lz], 0.012, 5);
     const noteItem = mgr.spawnLoot({
       type: 'note', label: '门边木架上的字条',
-      text: '楼道邻居留下的字条：\n\n“外头雨大，别在楼道里干站着。钥匙串被拆散了，我一环一环藏进了楼里。第一把钥匙在院子里——翻翻绿色铁信箱、西边砖花坛的旧盖板、晾衣绳下盖防雨布的大箱子。\n\n进门后看玄关墙上的信报袋，里面夹着我留的字条。顺着提示一路找，最后一把是「院子大门的钥匙」——拿到它别管别的，立刻去院子南墙的铁大门逃出去！\n\n还有两句提醒：\n1）手电初始 15 分钟电，换一节电池加 6 分钟。电用光又没备用电池时会陷入全黑，黑暗里会闹东西。听到不对劲就钻进能躲人的柜子，按住 C 憋住气等它走。\n2）全黑的时候留意楼道和屋里的墙——本来没门的地方会突然冒出一扇门，门牌或楼层号不对。那后面是图纸上没有的一整层楼和几间多出来的房间，里面有电池；屋里还藏着一台会咔哒响的仪器。出来的时候找你进来那扇方向、写着「回楼道」的门，别在里头迷路。”',
+      text: '小陈，\n\n院门的锁又换了。你那把我夹在黄纸底下，屋号写在各家门口的信报袋里。\n\n第一户的钥匙在院里。信箱、砖花坛、晾衣绳下的箱子，你挨个摸摸。\n\n上楼记得拍一下手，灯还能亮。\n　　　　　　　　　　　　老周',
       isRevealed: () => true,
       pos: [lx, ly + 0.002, lz],
       roomTarget: null, aptIndex: -1
@@ -161,12 +161,12 @@ export function initGameplay(ctx, player, deps = {}) {
         });
         const dirNote = mgr.spawnLoot({
           type: 'note', label: '塞进箱里的一张纸条',
-          text: '箱底压着一张揉皱的纸：\n\n“第一把钥匙我没放在这个箱子里——你再去院子里翻翻「' + box.name + '」，就在那儿！”\n\n（这节 1 号电池留给你，每节只能顶 6 分钟电，省着点用手电。）',
+          text: '小陈，换地方了。\n\n去翻' + box.name + '。电池你带上。\n\n　　　　　　　　　　　　周',
           parent: b.io.slots[1] ? b.io.slots[1].parent : b.io.slots[0].parent,
           localPos: b.io.slots[1] ? b.io.slots[1].localPos : b.io.slots[0].localPos,
           isRevealed: b.io.slots[0].isRevealed, aptIndex: -1
         });
-        dirNote.noteTitle = box.name + '里的指路纸条';
+        dirNote.noteTitle = '揉皱的纸条';
       });
     } else {
       const sourceApt = isGateStep ? game.chainOrder[DOOR_CHAIN_COUNT - 1] : game.chainOrder[j - 1];
@@ -176,9 +176,10 @@ export function initGameplay(ctx, player, deps = {}) {
       occupiedSlots.add(chosen.slot);
       chosen.io.hasChainKey = true;
       chosen.io.chainKeyTargetApt = targetApt;
+      const where = apt.num + ' 室，' + chosen.descText + '。';
       chosen.io.chainClueText = isGateStep
-        ? '“我把最后那把「院子大门的钥匙」藏在' + apt.num + ' 室的' + chosen.descText + '。我还在那家家具上贴了张黄色便签。听我的，拿到它什么都别管，直接去院子南墙的铁大门逃出去！”'
-        : '“我把 ' + targetNum + ' 室的钥匙藏在' + apt.num + ' 室的' + chosen.descText + '。我还在那家家具上贴了张黄色便签，你找贴黄便签的翻准没错。”';
+        ? '南墙大铁门的钥匙。\n' + where + '\n\n拿上就下楼。楼上再喊你也别回头。'
+        : targetNum + ' 室的备用钥匙\n\n' + where + '\n贴了黄纸的那件。';
       item = mgr.spawnLoot({
         type: 'key', label: isGateStep ? '院子大门的钥匙' : (targetNum + ' 室钥匙'), keyId, roomTarget: isGateStep ? '院子大门' : targetNum,
         parent: chosen.slot.parent, localPos: chosen.slot.localPos,
@@ -197,18 +198,18 @@ export function initGameplay(ctx, player, deps = {}) {
 
   // ---------------- Foyer wall pockets with next-key clue notes & apartment lore/batteries ----------------
   const pocketLoreTexts = [
-    '老教师的手书：“书比粮食金贵。搬走那天别的没带，就书还在架子上。”',
-    '牌友的欠条：“今晚手气背，又输了两圈。麻将先收柜里，烟钱下月还你。”',
-    '租房小伙的便签：“房东说要涨房租，气得我电脑都不想开了。泡面还剩三桶。”',
-    '新手妈妈贴在墙上的字：“夜里孩子总醒，摇篮旁边那盏声控灯又坏了，只能拍一下手亮一会儿。”',
-    '收旧货人的单子：“铁皮柜、旧报纸、台钳全收——可惜这家主人一样都不肯卖。”',
-    '墙上的铅笔字：“小宝今年一米一啦！积木别往门口扔，绊倒姥爷了。”',
-    '退租留言：“押金房东扣了一半，能搬的都搬走了，就剩几张床和破桌子。”',
-    '老人的日历背面：“二丫寄来的年画贴上了。二胡弦松了，等天晴再调。”',
-    '养花人的便签：“君子兰怕冷，冬天得挪屋里。鱼缸水三天换一回。”',
-    '外卖员排班表：“夜班到凌晨两点，雨衣挂在门后。谁看见我配送箱别乱动！”',
-    '顶楼住户的抱怨：“一下雨屋顶就漏，盆都接满了！写的‘书’‘冬衣’那几个箱子别淋着！”',
-    '无线电师傅的图纸批注：“第三根电容焊反了，难怪不出声。电路图我贴墙上了。”'
+    '借书登记　六月十四日\n\n《城南旧事》两册。小陈，住楼上。\n\n六月十六日　退还三册。',
+    '老周：\n\n昨晚牌桌底下捡了把伞，黑布的，伞骨断了两根。你路过帮我问问对门。',
+    '电费　已交。\n水费　已交。\n\n楼上那家的单子别往我这儿塞了。',
+    '妈，奶瓶烫过了，搁在碗橱里。\n\n孩子已经送去你那边了。今晚你听见哭也别上来。',
+    '收购单　旧报纸三斤半，台扇一台。\n\n另有挂钟一只。拆了电池还走，没敢收。',
+    '小宝　去年一米零七，今年一米一。\n\n门框上最上面那道是谁画的？',
+    '房租退到十六号。\n家具清点无误。\n\n交还钥匙两把，门内反锁，未能验房。',
+    '二丫，年画收到了。\n\n你下回来把那张合影也带上。我这张受潮了，你爸那半边全黑了。',
+    '君子兰移到南窗，鱼缸的水隔三天换一回。\n\n要是看见楼对面有人招手，把帘子拉上。',
+    '六月十六日　夜班交接\n\n十二栋楼下，黑伞一把，坏了两根骨头。已经还了三次。',
+    '雨又漏进来了。锅在床底，脸盆在门后。\n\n楼上拖凳子的那位，麻烦你轻一点。\n\n（背面铅笔字）楼上是天台。',
+    '收音机修好了，试了三个台。\n\n十一点四十，三个台都在念我们这栋楼的名字。'
   ];
   const relicPool = [
     { label: '旧粮票铁盒', style: 'tin', text: '里面是几张发黄的地方粮票，边缘已经发脆。' },
@@ -256,15 +257,11 @@ export function initGameplay(ctx, player, deps = {}) {
     const nextEntry = keyTargetBySourceApt.get(apt.aptIndex);
     let noteText, noteTitle;
     if (nextEntry) {
-      if (nextEntry.isGateKey) {
-        noteText = '信报袋里夹着的字条（' + apt.num + ' 室）：\n\n' + nextEntry.clueText + '\n\n——————————\n警告：最后一把钥匙一旦拿出来，屋里的东西就藏不住了。拿上它立刻往楼下跑——去院子南墙正中的铁大门，用院门钥匙开门冲出去！';
-      } else {
-        noteText = '信报袋里夹着的字条（' + apt.num + ' 室）：\n\n' + nextEntry.clueText + '\n\n——————————\n提示：找到「' + APT_NUMS[nextEntry.targetApt] + ' 室钥匙」后，去' + locLabel(nextEntry.targetApt) + '的防盗门前按 E 开锁。';
-      }
-      noteTitle = apt.num + ' 室信报袋线索';
+      noteText = nextEntry.clueText;
+      noteTitle = apt.num + ' 室　/　信报袋';
     } else {
-      noteText = '信报袋里的纸条：\n\n“这户不在我要交代的顺序里。顺着其他户信报袋的字条往下找，凑齐链子上的钥匙——最后那把是开院子大门用的。”';
-      noteTitle = apt.num + ' 室信报袋纸条';
+      noteText = '这间门一直开着。没在这儿留钥匙。\n\n老周';
+      noteTitle = apt.num + ' 室　/　信报袋';
     }
     const noteItem = mgr.spawnLoot({
       type: 'note', label: '信报袋里的纸条', text: noteText,
@@ -291,7 +288,7 @@ export function initGameplay(ctx, player, deps = {}) {
       if (s) {
         occupiedSlots.add(s.slot);
         const loreItem = mgr.spawnLoot({
-          type: 'note', label: '住户留下的纸条', text: apt.num + ' 室住户留下的字条：\n\n' + pocketLoreTexts[apt.aptIndex],
+          type: 'note', label: '住户留下的纸条', text: pocketLoreTexts[apt.aptIndex],
           parent: s.slot.parent, localPos: s.slot.localPos, isRevealed: s.slot.isRevealed, aptIndex: apt.aptIndex
         });
         loreItem.noteTitle = apt.num + ' 室住户纸条';
@@ -351,14 +348,6 @@ export function initGameplay(ctx, player, deps = {}) {
     freeDoor.lockText = '';
     freeDoor.isFreeChainApartment = true;
   }
-  {
-    const freeApt = apartments[game.freeApartmentIndex];
-    if (freeApt && freeApt.pocketNoteItem) {
-      freeApt.pocketNoteItem.text = '信报袋里的纸条（' + freeApt.num + ' 室）：\n\n“这户不在我要交代的顺序里，门我没上锁，你直接推门进来翻点电池和旧物件就行。顺着其他户信报袋的字条往下找，凑齐链子上的钥匙——最后那把是开院子大门用的。”';
-      freeApt.pocketNoteItem.clueForTargetApt = null;
-    }
-  }
-
   game.keyTargetBySourceApt = keyTargetBySourceApt;
   game._occupiedSlots = occupiedSlots;
   game.addNoteToLog = addNoteToLog;
@@ -444,7 +433,7 @@ export function initGameplay(ctx, player, deps = {}) {
       if (!mgr.takeLoot(item)) return false;
       game.inventory.detector = true;
       if (ctx.detector3) ctx.detector3.onPickup(item);
-      addNoteToLog('找到盖革探测仪', '在“不存在的房间”密室中找到了盖革计数器。按 G 开关探测：靠近当前能拿到的钥匙时咔哒声会越来越快（仍锁着的门里的钥匙探测不到）。注意：它会发出声响，使用它可能惊动黑暗里的东西。不拿它也能通关。', 'item');
+      addNoteToLog('盖革探测仪', '越靠近钥匙，响得越密。隔着锁住的门没反应。声音传得很远，记得按 G 关掉。', 'item');
       updateObjective();
       updateHUD(true);
       return true;
@@ -454,13 +443,13 @@ export function initGameplay(ctx, player, deps = {}) {
       game.keysHeld.add(item.keyId);
       const targetNum = item.roomTarget || item.label;
       if (item.isGateKey || item.keyId === 'key-gate') {
-        ctx.notify('［拿到院子大门的钥匙了——快跑！］', 4.0, true);
+        ctx.notify('院门钥匙', 4.0, true);
         addNoteToLog('拾到钥匙：院子大门的钥匙', '最后一把钥匙到手了！立刻下楼穿过单元门到院子，去院子南端（南墙正中）的铁大门用这把钥匙开门逃出老楼！', 'key');
         if (ctx.fireHook) ctx.fireHook('pickupKey', item.keyId, item.roomTarget || targetNum);
         if (ctx.finale3) ctx.finale3.start();
       } else {
-        ctx.notify('［拿到 ' + item.label + '］', 2.4);
-        addNoteToLog('拾到钥匙：' + item.label, '在探索中找到了「' + item.label + '」。对应的防盗门就在 ' + item.roomTarget + ' 室门口（楼道里门牌有标号）。', 'key');
+        ctx.notify(item.label, 2.4, true);
+        addNoteToLog(item.label, '门牌　' + item.roomTarget, 'key');
         if (ctx.fireHook) ctx.fireHook('pickupKey', item.keyId, item.roomTarget);
       }
     } else if (item.type === 'battery') {
@@ -501,7 +490,7 @@ export function initGameplay(ctx, player, deps = {}) {
         if (rec && !rec.found) {
           rec.found = true;
           game.secretsFound = (ctx.secrets3 || []).filter(s => s.found).length;
-          ctx.notify('［发现隐蔽空间 ' + game.secretsFound + ' / ' + game.secretsTotal + '］', 2.8);
+          if (ctx.detailedHints) ctx.notify('隐蔽空间　' + game.secretsFound + ' / ' + game.secretsTotal, 2.8);
         }
       }
     }
@@ -523,7 +512,7 @@ export function initGameplay(ctx, player, deps = {}) {
     game.soundLampBrightness = 0;
     const banner = document.getElementById('darkBanner');
     if (banner) banner.style.display = 'block';
-    ctx.notify('［电用光了——只剩一点微光和雷电］', 3.2, true);
+    ctx.notify('手电没电了。', 3.2, true);
     const info = { playTime: game.playTime, pos: { x: player.pos.x, y: player.pos.y, z: player.pos.z }, enterCount: game.fullDarkEnterCount };
     if (ctx.fireHook) ctx.fireHook('fullDarkEnter', info);
     window.dispatchEvent(new CustomEvent('rain-fulldark', { detail: { phase: 'enter', ...info } }));
@@ -549,8 +538,8 @@ export function initGameplay(ctx, player, deps = {}) {
   const winOverlay = document.getElementById('winOverlay');
 
   game.showNote = (title, body) => {
-    if (game.phase === 'finale') { ctx.notify('［现在没时间停下来看纸条——跑！］', 2.2); return; }
-    if (game.hide && game.hide.inCabinet) { ctx.notify('［躲在柜子里先看不了——按 E 出来，按住 C 憋气］', 2.4); return; }
+    if (game.phase === 'finale') { ctx.notify('来不及看了。', 2.2); return; }
+    if (game.hide && game.hide.inCabinet) { ctx.notify('先出柜子。', 2.4); return; }
     if (!noteModal) return;
     noteTitle.textContent = title;
     noteBody.textContent = body;
@@ -561,11 +550,14 @@ export function initGameplay(ctx, player, deps = {}) {
   };
 
   game.openJournal = () => {
-    if (game.phase === 'finale') { ctx.notify('［它就在后面——现在别翻本子，快跑！］', 2.2); return; }
-    if (game.hide && game.hide.inCabinet) { ctx.notify('［躲在柜子里别开本子了——按住 C 憋气，按 E 出去］', 2.4); return; }
+    if (game.phase === 'finale') { ctx.notify('来不及看了。', 2.2); return; }
+    if (game.hide && game.hide.inCabinet) { ctx.notify('先出柜子。', 2.4); return; }
     if (!journalModal) return;
+    updateObjective();
+    document.getElementById('journalGoal').textContent = game.objectiveText;
     renderJournalContent();
     journalModal.style.display = 'flex';
+    journalModal.querySelector('.dark-panel').scrollTop = 0;
     journalModal.querySelector('.dark-panel').scrollTop = 0;
     if (noteModal) noteModal.style.display = 'none';
     game.modalOpen = 'journal';
@@ -612,7 +604,7 @@ export function initGameplay(ctx, player, deps = {}) {
       list.append(card);
     }
     if (!entries.length) {
-      list.textContent = '还没有读到任何线索。去院子里或各户玄关信报袋找找纸条吧。';
+      list.textContent = '还没有收进来的纸条。';
       return;
     }
     for (const [name, kinds] of groups) {
@@ -643,15 +635,15 @@ export function initGameplay(ctx, player, deps = {}) {
         const unlocked = game.unlockedRooms.has(i);
         const held = game.keysHeld.has(keyId);
         const isFreeApt = i === game.freeApartmentIndex;
-        chip.style.cssText = 'padding:8px 10px;border-radius:4px;border:1px solid ' + (unlocked ? 'rgba(110,190,130,0.5)' : (held ? 'rgba(224,182,86,0.65)' : 'rgba(255,255,255,0.1)')) + ';background:' + (unlocked ? 'rgba(60,130,80,0.2)' : (held ? 'rgba(180,130,40,0.18)' : 'rgba(255,255,255,0.03)')) + ';font-size:13px;';
-        chip.textContent = num + (unlocked ? ' ✓ 已开启' : (held ? ' 🔑 有钥匙' : (isFreeApt ? ' · 未上锁（链外）' : ' 🔒 未开启')));
+        chip.className = unlocked || isFreeApt ? 'open' : held ? 'held' : '';
+        chip.textContent = num + '　' + (unlocked ? '已开' : held ? '有钥匙' : isFreeApt ? '未上锁' : '锁着');
         kBox.appendChild(chip);
       }
       const gChip = document.createElement('div');
       const hasG = game.keysHeld.has('key-gate');
       const gUnlocked = !!(ctx.finale3 && ctx.finale3.getState().gateUnlocked);
-      gChip.style.cssText = 'grid-column: span 2;padding:8px 10px;border-radius:4px;border:1px solid ' + (gUnlocked || hasG ? 'rgba(224,90,70,0.8)' : 'rgba(255,255,255,0.12)') + ';background:' + (hasG ? 'rgba(160,40,30,0.25)' : 'rgba(255,255,255,0.03)') + ';font-size:13px;';
-      gChip.textContent = '院子大门（最后一把钥匙）' + (gUnlocked ? ' ✓ 已开锁' : (hasG ? ' 🔑 有院门钥匙' : ' 🔒 未拿到钥匙'));
+      gChip.className = hasG ? 'held' : '';
+      gChip.textContent = '南院门　' + (gUnlocked ? '已开' : hasG ? '有钥匙' : '锁着');
       kBox.appendChild(gChip);
     }
     if (cBox) renderClues(cBox);
@@ -667,7 +659,7 @@ export function initGameplay(ctx, player, deps = {}) {
         '<li style="margin-bottom:4px">' + escHtml(c.title || '') + ' — ' + escHtml(c.author) + '（Freesound #' + escHtml(c.freesound_id) + '，' + escHtml(c.license) + '） <span style="color:#8f9aa6;word-break:break-all">' + escHtml(c.source_page_url || '') + '</span></li>'
       ).join('');
       sBox.innerHTML =
-        '<div>主线户门：<b>' + chainOpenCount + ' / ' + dc + '</b>（另有 1 户链外未上锁）</div>' +
+        '<details><summary>随身记录　·　已开 ' + chainOpenCount + ' / ' + dc + ' 户</summary>' +
         '<div>已阅读线索：<b>' + game.notesLog.length + '</b> 条</div>' +
         '<div>已找到电池：<b>' + game.batteriesCollected + '</b> 节（当前备用 ×' + game.spareBatteries + '）</div>' +
         '<div>发现隐蔽空间：<b>' + game.secretsFound + ' / ' + game.secretsTotal + '</b></div>' +
@@ -676,7 +668,7 @@ export function initGameplay(ctx, player, deps = {}) {
         '<div>躲藏柜成功避过：<b>' + (game.hide ? game.hide.completedCount : 0) + '</b> 次 · 钥匙被它拿走：<b>' + game.stolenKeyCount + '</b> 次</div>' +
         '<div>盖革探测仪：<b>' + (game.inventory.detector ? '已找到（G 开关）' : '未找到（可选道具）') + '</b></div>' +
         '<div>声控灯剩余寿命：<b>' + (game.rawLampBrightness <= 0 ? '已彻底熄灭' : Math.round(game.rawLampBrightness * 100) + '%（剩余约 ' + fmtTime(game.playTime < game.soundLampMaxLife ? game.soundLampMaxLife - game.playTime : 0) + '）') + '</b></div>' +
-        '<details style="margin-top:10px;font-size:11px;color:#9aa6b2;line-height:1.55"><summary style="cursor:pointer;color:#cbb47c">素材来源与许可清单（点击展开全部 ' + (Object.keys(IMAGE_CREDITS).length + Object.keys(AUDIO_CREDITS).length) + ' 项）</summary>' +
+        '</details><details><summary>素材来源与许可（共 ' + (Object.keys(IMAGE_CREDITS).length + Object.keys(AUDIO_CREDITS).length) + ' 项）</summary>' +
           '<div style="margin:6px 0">六类灵异图像：跳杀图与实体贴图为本项目原创生成；光影双画面与挂画凝视来自 CMA 开放获取画作（CC0）；后室/异空间材质来自 Poly Haven（CC0）；全部音频为 Freesound CC0 真实录音（HRTF 空间声像 + 统一混响）。</div>' +
           '<ul style="margin:4px 0;padding-left:16px;max-height:150px;overflow-y:auto">' + imgRows + '</ul>' +
           '<ul style="margin:4px 0;padding-left:16px;max-height:150px;overflow-y:auto">' + audRows + '</ul>' +
@@ -756,12 +748,12 @@ export function initGameplay(ctx, player, deps = {}) {
     for (const aptIdx of doorChain) {
       const keyId = 'key-apt-' + aptIdx;
       if (game.keysHeld.has(keyId) && !game.unlockedRooms.has(aptIdx)) {
-        game.objectiveText = '手里有钥匙：去打开 ' + locLabel(aptIdx) + ' 的防盗门（门边按 E 开锁）。';
+        game.objectiveText = '钥匙对得上 ' + locLabel(aptIdx) + '。';
         return;
       }
     }
     if (game.keysHeld.size === 0 && game.unlockedRooms.size === 0) {
-      game.objectiveText = '① 在院子里找第一把钥匙：翻「绿铁信箱」「砖花坛」「晾衣绳下防雨布杂物箱」（门边木架有字条）。';
+      game.objectiveText = '先找院里的钥匙。绿铁信箱、砖花坛、晾衣绳下的杂物箱。';
       return;
     }
     const nextDoorApt = doorChain.find(a => !game.unlockedRooms.has(a));
@@ -858,7 +850,7 @@ export function initGameplay(ctx, player, deps = {}) {
     game.soundLampBrightness = (game.fullDark || game.rawLampBrightness <= 0.001) ? 0 : game.rawLampBrightness;
     if (game.rawLampBrightness <= 0.001 && !game.lampDeadNotified) {
       game.lampDeadNotified = true;
-      ctx.notify('［声控灯彻底老化了，拍手也不会亮］', 3.0);
+      ctx.notify('声控灯坏了。', 3.0);
     }
 
     // Battery auto-reload timer after battery depletion

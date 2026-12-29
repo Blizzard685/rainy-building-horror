@@ -272,14 +272,14 @@ export function createKeyRelocation(ctx) {
     if (state.history.length > 60) state.history.shift();
     g.keyRelocation = state;
 
-    g.addNoteToLog('⚠ 钥匙被它拿走了：' + item.label,
-      '你听见钥匙串哗啦一声响，接着是拖着脚走路的声音——它进了' + fromDesc + '，把「' + item.label + '」带走了。\n\n新位置在：【' + chosen.categoryLabel + '】' + newDesc + '。' +
+    g.addNoteToLog('失窃　' + item.label,
+      '原来放在' + fromDesc + '。\n现在的位置　' + chosen.categoryLabel + ' · ' + newDesc +
       (chosen.destKind === 'backrooms'
-        ? '\n\n那把多出来的门目前还在楼里墙上（楼里没有这把钥匙被拿走前它不会消失）。循着门轴吱呀声或靠近门缝听到的钥匙叮当声找，门牌号不对的门就是它；进去后走廊互通，进去找到木桌即可拿回。'
-        : '\n（这把钥匙仍然拿得到：位置已经过可达性检查，没有放进任何锁死的门后。）'),
+        ? '\n\n听钥匙响，找门牌不对的那扇门。钥匙在里面的木桌上。取回来之前，门还会留着。'
+        : ''),
       'stolen');
 
-    ctx.notify('［钥匙被它拿走了！看上方红字位置］', 3.5, true);
+    ctx.notify('钥匙被拿走了。去向记在了线索本里。', 3.5, true);
     state.bannerUntil = g.playTime + 120;
 
     // Spatial key jingle at old spot + receding footsteps in direction of destination
@@ -357,7 +357,7 @@ export function createKeyRelocation(ctx) {
         }
       }
       if (!missing.length) { el.style.display = 'none'; return; }
-      el.innerHTML = '<b style="color:#ffb08a">⚠ 钥匙被它拿走了，得重新去找：</b><br>' + missing.slice(0, 2).map(s => s.replace(/</g, '&lt;')).join('<br>') + (missing.length > 2 ? ' …' : '') + '<div style="font-size:11px;color:#d8b8a8;margin-top:2px">位置均可在已开启区域到达（按 Tab 看详细线索）</div>';
+      el.innerHTML = '<b style="color:#ffb08a">钥匙失窃</b><br>' + missing.slice(0, 2).map(s => s.replace(/</g, '&lt;')).join('<br>') + (missing.length > 2 ? ' …' : '') + '<div style="font-size:11px;color:#d8b8a8;margin-top:2px">Tab　线索本</div>';
       el.style.display = 'block';
     },
 

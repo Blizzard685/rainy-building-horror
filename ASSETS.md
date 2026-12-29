@@ -75,6 +75,16 @@
 
 ## 3. 游戏内查看与可追溯性
 
-- 游戏内按 `Tab` 打开「线索本与钥匙串」，「素材来源与许可清单（点击展开全部 49 项）」折叠栏默认显示各类来源摘要，点击展开后可查看全部 18 项图像与 31 项音频的标题、作者、许可与来源链接。
+- 游戏内按 `Tab`，左页下方展开「素材来源与许可」，可查看 20 项图像与 31 项音频。
 - 浏览器控制台执行 `window.__rain.assetCredits` 可直接读取 `image` 与 `audio` 两份完整机器可读来源对象（含标题、作者、许可、URL、尺寸/裁切参数）。
 - 再生成脚本：`scripts/prepare_assets.py`（读取工作区外调研素材目录，输出 `src/generated/imageAssets.js` 与 `src/generated/audioClips.js`）。
+## 4. 雨夜主菜单与表面细节
+
+| 文件 | 用途 | 来源与作者 | 许可 |
+| --- | --- | --- | --- |
+| `src/art/courtyard.webp` | 1672 × 941 雨夜院落主菜单背景，画面中的灯只属于静态封面 | OpenAI Codex 使用 ImageGen 为本项目原创生成 | 项目自有原创素材 |
+| `src/art/lime.webp` | 1254 × 1254 旧灰泥，叠加在墙面、墙裙、台阶和混凝土原有材质上 | OpenAI Codex 使用 ImageGen 为本项目原创生成 | 项目自有原创素材 |
+
+两张图由原始 PNG 等尺寸编码为 WebP。仓库中的 WebP 是构建输入，`scripts/prepare_assets.py` 的 `check_front_art()` 校验文件，`src/noir.js` 登记来源，`build.mjs` 用 esbuild 的 dataurl 加载器内联。无需额外下载资源。
+
+足印遮罩由 `src/landingTrace.js` 运行时用 Canvas 原创绘制。足音复用已登记的 CC0 录音 `step_wood_single`，没有新增音频。

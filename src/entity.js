@@ -301,7 +301,7 @@ export function createEntitySystem(ctx) {
             // Player holding breath -> footsteps stop outside door for a few seconds, then move on
             cabinetListen = { io: cab, timer: 4.2, angry: false };
             state.pauseTimer = 4.2;
-            ctx.notify('［脚步声停在柜门外……憋住气！］', 2.5);
+            ctx.notify('［C　屏息］', 2.5);
           }
         }
       }
@@ -344,13 +344,13 @@ export function createEntitySystem(ctx) {
     }
     if (kind === 'dark_hide') {
       if (ctx.hideMgr && g.hide && g.hide.inCabinet) ctx.hideMgr.exit('entity_found');
-      ctx.notify('［柜门被拉开了！趁它退开快跑！］', 3.0, true);
+      ctx.notify('［快跑。］', 3.0, true);
       giveUp('caught_player');
       state.searchCooldownRemaining = 45; // cooldown after catching so player gets a real chance to flee
       return;
     }
     if (kind === 'dark_chase') {
-      ctx.notify('［被它抓了一下——趁现在跑！］', 2.8, true);
+      ctx.notify('［快跑。］', 2.8, true);
       giveUp('caught_player');
       state.searchCooldownRemaining = 40;
       return;
@@ -359,7 +359,7 @@ export function createEntitySystem(ctx) {
       // Finale: never dead-end. Entity pauses stunned for 4.5s (trips/staggers back half a step), player keeps all keys & momentum
       state.state = 'finaleChase';
       state.stunUntil = g.playTime + 4.5;
-      ctx.notify('［挣脱了！趁这几秒快跑！］', 2.5, true);
+      ctx.notify('［快跑。］', 2.5, true);
       ctx.fireHook('entityCaughtPlayer', { kind, caughtCount: state.caughtCount, stunSeconds: 4.5 });
       return;
     }
@@ -642,7 +642,7 @@ export function createEntitySystem(ctx) {
             cabinetListen = { io: cab, timer: 2.8, angry: true };
             state.pauseTimer = 2.8;
             state.state = 'searching';
-            ctx.notify('［它看见你了，正走过来！］', 2.4);
+            if (ctx.detailedHints) ctx.notify('它看见你了。', 2.4);
           } else {
             state.state = 'searching';
             // Resume patrol in area
@@ -705,7 +705,7 @@ export function createEntitySystem(ctx) {
         state.chaseStartedAt = g.playTime;
         state.lastSeenPlayerAt = g.playTime;
         computePathTo(player.pos.x, player.pos.y, player.pos.z);
-        ctx.notify('［它发现你了——快跑！］', 2.5, true);
+        if (ctx.detailedHints) ctx.notify('快跑。', 2.5, true);
         if (ctx.audio) ctx.audio.playClip('evil_laugh' in {} ? 'evil_laugh' : 'laugh_evil', { pos: { x: pos.x, y: pos.y + 1.6, z: pos.z }, volume: 0.95, rate: 1.15, tag: 'entity_spot' });
       }
 
