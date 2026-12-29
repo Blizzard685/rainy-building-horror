@@ -98,6 +98,21 @@
   #winOverlay h2 { font-size: 30px; color: #f4d994; margin-bottom: 10px; }
   #winStats { margin: 18px 0; font-size: 14px; line-height: 2; color: #cfd6dc; }
 
+  #surveyModal { background: rgba(3,10,14,.88); }
+  .survey-desk { width: min(1260px, 100%, 153vh); max-height: 96vh; overflow: auto; padding: 14px; background: #101b21; border: 1px solid #4a6064; box-shadow: 0 20px 80px #000; }
+  .survey-row, #surveySheets, #surveyRooms { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #c3d3d0; font-size: 13px; }
+  .survey-row { justify-content: space-between; gap: 10px; }
+  #surveyModal button { background: #182930; color: #d3e1dd; border: 1px solid #405459; padding: 7px 12px; border-radius: 2px; }
+  #surveyModal button:hover, #surveyModal button:focus-visible { border-color: #f2ce8d; }
+  #surveyModal button[aria-pressed=true], #surveyModal #surveyClose { background: #e8c489; color: #132329; }
+  #surveyModal button[data-mark="1"] { color: #ffab88; }
+  #surveyModal button[data-mark="2"] { color: #9adabb; }
+  #surveyPlan { display: block; width: 100%; margin: 12px 0; }
+  #surveyRange { flex: 1; width: auto; min-width: 80px; }
+  #surveyRooms { margin-top: 10px; }
+  #surveyRooms:empty { display: none; }
+  #surveyStatus { color: #e9c890; }
+  #surveyModal output { font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -109,7 +124,7 @@
   <div id="crosshair"></div>
   <div id="zoneLabel">安居里 12 栋</div>
   <div id="modeBadge">步行探索</div>
-  <div id="hints">Q 拍手 · F 手电 · E 翻找/躲柜 · R 换电 · C 憋气 · G 探测仪 · Tab 线索 · H 面板</div>
+  <div id="hints">Q 拍手 · F 手电 · E 翻找/躲柜 · R 换电 · C 憋气 · G 探测仪 · Tab 线索 · B 勘查图 · H 面板</div>
   <div id="survivalPanel">
     <div class="bar-row">
       <div class="bar-head"><span>手电电量（初始 15 分钟）</span><span id="batTime" style="font-weight:700;color:#f0d89c">15:00</span></div>
@@ -165,7 +180,7 @@
       <div><kbd>F</kbd><span>手电筒开关（无电无备用电池时打不开）</span></div>
       <div><kbd>R</kbd><span>装入一节备用电池（电量 +6 分钟）</span></div>
       <div><kbd>G</kbd><span>开关盖革探测仪（藏在不存在房间的密室里）</span></div>
-      <div><kbd>Tab</kbd><span>线索本与钥匙串（记录提示与失窃钥匙位置）</span></div>
+      <div><kbd>Tab / B</kbd><span>线索本 / 勘查图（回看足迹、标记房间）</span></div>
       <div><kbd>Space / V</kbd><span>轻跳 / 自由观景模式（参观用）</span></div>
     </div>
 
@@ -197,6 +212,25 @@
 
     <button id="startBtn">推开铁门 · 找钥匙逃出老楼</button>
     <div class="footnote">建议佩戴耳机 · 点击按钮后锁定鼠标进行第一人称探索，Esc 随时暂停退出 · 若浏览器限制锁定，可按住鼠标拖动环视</div>
+  </div>
+</div>
+
+<div id="surveyModal" class="modal-mask" role="dialog" aria-modal="true" aria-label="安居里勘查图">
+  <div class="survey-desk">
+    <div class="survey-row">
+      <div id="surveySheets" role="group" aria-label="图纸"></div>
+      <span id="surveyStatus" role="status"></span>
+      <button id="surveyClose">收图 · B / Esc</button>
+    </div>
+    <canvas id="surveyPlan" width="1440" height="740" aria-label="已到访区域与足迹，点击房间切换标记"></canvas>
+    <div class="survey-row">
+      <button id="surveyReplay">回放足迹</button>
+      <input id="surveyRange" aria-label="回看足迹" type="range" min="0" step="1" value="0">
+      <output id="surveyTime" for="surveyRange"></output>
+      <button id="surveyLocate">回到现在</button>
+      <button id="surveySave">导出本页 PNG</button>
+    </div>
+    <div id="surveyRooms"></div>
   </div>
 </div>
 

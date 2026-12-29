@@ -98,6 +98,21 @@
   #winOverlay h2 { font-size: 30px; color: #f4d994; margin-bottom: 10px; }
   #winStats { margin: 18px 0; font-size: 14px; line-height: 2; color: #cfd6dc; }
 
+  #surveyModal { background: rgba(3,10,14,.88); }
+  .survey-desk { width: min(1260px, 100%, 153vh); max-height: 96vh; overflow: auto; padding: 14px; background: #101b21; border: 1px solid #4a6064; box-shadow: 0 20px 80px #000; }
+  .survey-row, #surveySheets, #surveyRooms { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #c3d3d0; font-size: 13px; }
+  .survey-row { justify-content: space-between; gap: 10px; }
+  #surveyModal button { background: #182930; color: #d3e1dd; border: 1px solid #405459; padding: 7px 12px; border-radius: 2px; }
+  #surveyModal button:hover, #surveyModal button:focus-visible { border-color: #f2ce8d; }
+  #surveyModal button[aria-pressed=true], #surveyModal #surveyClose { background: #e8c489; color: #132329; }
+  #surveyModal button[data-mark="1"] { color: #ffab88; }
+  #surveyModal button[data-mark="2"] { color: #9adabb; }
+  #surveyPlan { display: block; width: 100%; margin: 12px 0; }
+  #surveyRange { flex: 1; width: auto; min-width: 80px; }
+  #surveyRooms { margin-top: 10px; }
+  #surveyRooms:empty { display: none; }
+  #surveyStatus { color: #e9c890; }
+  #surveyModal output { font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -109,7 +124,7 @@
   <div id="crosshair"></div>
   <div id="zoneLabel">安居里 12 栋</div>
   <div id="modeBadge">步行探索</div>
-  <div id="hints">Q 拍手 · F 手电 · E 翻找/躲柜 · R 换电 · C 憋气 · G 探测仪 · Tab 线索 · H 面板</div>
+  <div id="hints">Q 拍手 · F 手电 · E 翻找/躲柜 · R 换电 · C 憋气 · G 探测仪 · Tab 线索 · B 勘查图 · H 面板</div>
   <div id="survivalPanel">
     <div class="bar-row">
       <div class="bar-head"><span>手电电量（初始 15 分钟）</span><span id="batTime" style="font-weight:700;color:#f0d89c">15:00</span></div>
@@ -165,7 +180,7 @@
       <div><kbd>F</kbd><span>手电筒开关（无电无备用电池时打不开）</span></div>
       <div><kbd>R</kbd><span>装入一节备用电池（电量 +6 分钟）</span></div>
       <div><kbd>G</kbd><span>开关盖革探测仪（藏在不存在房间的密室里）</span></div>
-      <div><kbd>Tab</kbd><span>线索本与钥匙串（记录提示与失窃钥匙位置）</span></div>
+      <div><kbd>Tab / B</kbd><span>线索本 / 勘查图（回看足迹、标记房间）</span></div>
       <div><kbd>Space / V</kbd><span>轻跳 / 自由观景模式（参观用）</span></div>
     </div>
 
@@ -197,6 +212,25 @@
 
     <button id="startBtn">推开铁门 · 找钥匙逃出老楼</button>
     <div class="footnote">建议佩戴耳机 · 点击按钮后锁定鼠标进行第一人称探索，Esc 随时暂停退出 · 若浏览器限制锁定，可按住鼠标拖动环视</div>
+  </div>
+</div>
+
+<div id="surveyModal" class="modal-mask" role="dialog" aria-modal="true" aria-label="安居里勘查图">
+  <div class="survey-desk">
+    <div class="survey-row">
+      <div id="surveySheets" role="group" aria-label="图纸"></div>
+      <span id="surveyStatus" role="status"></span>
+      <button id="surveyClose">收图 · B / Esc</button>
+    </div>
+    <canvas id="surveyPlan" width="1440" height="740" aria-label="已到访区域与足迹，点击房间切换标记"></canvas>
+    <div class="survey-row">
+      <button id="surveyReplay">回放足迹</button>
+      <input id="surveyRange" aria-label="回看足迹" type="range" min="0" step="1" value="0">
+      <output id="surveyTime" for="surveyRange"></output>
+      <button id="surveyLocate">回到现在</button>
+      <button id="surveySave">导出本页 PNG</button>
+    </div>
+    <div id="surveyRooms"></div>
   </div>
 </div>
 
@@ -33284,8 +33318,8 @@ void main() {
       const step = 640 / Math.max(n, 1);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const ink = opts.goldInk ? `rgba(208,166,74,${1 - fade * 0.35})` : `rgba(24,20,18,${1 - fade * 0.28})`;
-      ctx.fillStyle = ink;
+      const ink2 = opts.goldInk ? `rgba(208,166,74,${1 - fade * 0.35})` : `rgba(24,20,18,${1 - fade * 0.28})`;
+      ctx.fillStyle = ink2;
       for (let i = 0; i < n; i++) {
         ctx.save();
         ctx.translate(64 + rr(-2, 2), 64 + step * (i + 0.5));
@@ -43950,11 +43984,13 @@ uniform float uTime;`
     const side = index % 2 === 0 ? -1 : 1;
     return { index, k, side, y0: k * FLOOR_H, num: APT_NUMS[index] };
   }
-  var FLOOR_H, FLOORS, U_ORIGIN_X, GABLE_X, NORTH_FACADE_Z, SOUTH_FACADE_Z, PLAN_U_MIN, PLAN_U_MAX, PLAN_Z_MIN, PLAN_Z_MAX, WALL_T, STORY_CLEAR_H, REF_VOLUME, BALC_WORLD_ABS_X, BALC_HALF_W, BALC_DOOR_W, APT_NUMS;
+  var FLOOR_H, FLOORS, ROOF_Y, CORE_WALL_X, U_ORIGIN_X, GABLE_X, NORTH_FACADE_Z, SOUTH_FACADE_Z, PLAN_U_MIN, PLAN_U_MAX, PLAN_Z_MIN, PLAN_Z_MAX, WALL_T, STORY_CLEAR_H, REF_VOLUME, BALC_WORLD_ABS_X, BALC_HALF_W, BALC_DOOR_W, APT_NUMS;
   var init_constants3 = __esm({
     "src/constants3.js"() {
       FLOOR_H = 3;
       FLOORS = 6;
+      ROOF_Y = 18;
+      CORE_WALL_X = 2.1;
       U_ORIGIN_X = 2.2;
       GABLE_X = 27;
       NORTH_FACADE_Z = -10.5;
@@ -46698,6 +46734,7 @@ uniform float uTime;`
         game.winOverlayDismissed = true;
       }
       if (winOverlay) winOverlay.style.display = "none";
+      if (game.modalOpen === "survey") deps.onCloseSurvey();
       game.modalOpen = null;
       if (deps.onResumeGame) deps.onResumeGame();
     };
@@ -47066,7 +47103,7 @@ uniform float uTime;`
       });
       W.addCollider(cx - 1.2, cx + 1.2, groundY, groundY + 0.46, cz - 0.7, cz + 0.7, "flowerbed");
       addPaperLabel(ctx, io.lidPivot, "\u82B1\u575B", 0.32, 0.16, -0.35, 0.048, 0.52, { rx: -Math.PI / 2, bg: "#d8ccb0", fg: "#5a2018" });
-      out.push({ name: "\u7816\u82B1\u575B", io });
+      out.push({ name: "\u7816\u82B1\u575B", io, x: cx, z: cz });
     }
     {
       const mx = 3.4, mz = 10.2;
@@ -47087,7 +47124,7 @@ uniform float uTime;`
         matKey: "ironGreen"
       });
       if (io.doors && io.doors[0]) addPaperLabel(ctx, io.doors[0].group, "\u4FE1 \u7BB1", 0.34, 0.17, io.doors[0].dirX * io.doors[0].leafW * 0.5, io.doors[0].doorH * 0.6, 0.056, { bg: "#e6dcc0", fg: "#a32219" });
-      out.push({ name: "\u7EFF\u94C1\u4FE1\u7BB1", io });
+      out.push({ name: "\u7EFF\u94C1\u4FE1\u7BB1", io, x: mx, z: mz });
     }
     {
       const cx = -2.2, cz = 15.8;
@@ -47111,7 +47148,7 @@ uniform float uTime;`
         useFabric: true
       });
       addPaperLabel(ctx, io.lidPivot, "\u6742\u7269", 0.3, 0.15, 0, 0.048, 0.55, { rx: -Math.PI / 2, bg: "#ddd0ae", fg: "#222018" });
-      out.push({ name: "\u667E\u8863\u7EF3\u4E0B\u9632\u96E8\u5E03\u6742\u7269\u7BB1", io });
+      out.push({ name: "\u667E\u8863\u7EF3\u4E0B\u9632\u96E8\u5E03\u6742\u7269\u7BB1", io, x: cx, z: cz });
     }
     return out;
   }
@@ -50270,6 +50307,401 @@ uniform float uTime;`
       init_hideCabinets();
       init_entityNav();
       init_constants3();
+    }
+  });
+
+  // src/surveyPlan.js
+  function drawPlan(canvas, ctx, view) {
+    const { sheet, title, trail, index, visible, rooms, balconies, time, now: now2 } = view;
+    const c = canvas.getContext("2d");
+    const yard = sheet === 0, roof = sheet === FLOORS + 1;
+    const scale = yard ? 11.4 : 23;
+    const X = (x) => 720 + x * scale;
+    const Y = (z) => 369 + (z - (yard ? 4 : -1.5)) * scale;
+    const hits = [];
+    const insets = /* @__PURE__ */ new Map();
+    function line(x, y, u, v, color = faint, width = 2) {
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(u, v);
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.stroke();
+    }
+    function text(str, x, y, size = 21, color = ink, align = "center", max = 1300) {
+      c.fillStyle = color;
+      c.textAlign = align;
+      c.textBaseline = "middle";
+      c.font = "bold " + size + 'px "Microsoft YaHei", sans-serif';
+      c.fillText(str, x, y, max);
+    }
+    function rect(x0, z0, x1, z1, fill2, edge = faint, weight = 2) {
+      const x = X(Math.min(x0, x1)), y = Y(z0), w = Math.abs(x1 - x0) * scale, h = (z1 - z0) * scale;
+      if (fill2) {
+        c.fillStyle = fill2;
+        c.fillRect(x, y, w, h);
+      }
+      c.strokeStyle = edge;
+      c.lineWidth = weight;
+      c.strokeRect(x, y, w, h);
+      return { x, y, w, h };
+    }
+    function hatch(box) {
+      const { x, y, w, h } = box;
+      c.save();
+      c.beginPath();
+      c.rect(x, y, w, h);
+      c.clip();
+      for (let i = -h; i < w; i += 15) line(x + i, y + h, x + i + h, y, "#729baa40", 1.5);
+      c.restore();
+    }
+    const wash = c.createLinearGradient(0, 0, 1440, 740);
+    wash.addColorStop(0, "#153c4c");
+    wash.addColorStop(1, "#0a202d");
+    c.fillStyle = wash;
+    c.fillRect(0, 0, 1440, 740);
+    for (let x = 0; x <= 1440; x += 23) line(x, 0, x, 740, "#9ad8e413", 1);
+    for (let y = 0; y <= 740; y += 23) line(0, y, 1440, y, "#9ad8e413", 1);
+    c.strokeStyle = "#8cb5bf88";
+    c.lineWidth = 2;
+    c.strokeRect(16, 16, 1408, 708);
+    line(16, 96, 1424, 96);
+    line(16, 645, 1424, 645);
+    text("\u5B89 \u5C45 \u91CC   /   \u591C \u95F4 \u52D8 \u67E5 \u56FE", 48, 56, 29, ink, "left");
+    text(title + "   \xB7   " + (yard ? "\u603B\u5E73\u9762" : roof ? "\u5C4B\u9762\u56FE" : "\u5206\u5C42\u5E73\u9762"), 720, 56, 29, gold);
+    text((now2 ? "\u5F53\u524D" : "\u8DB3\u8FF9\u56DE\u770B") + "  " + time, 1270, 56, 23, ink, "right");
+    text("\u5317", 1378, 56, 19);
+    line(1332, 78, 1332, 34, ink, 3);
+    line(1321, 54, 1332, 34, ink, 3);
+    line(1343, 54, 1332, 34, ink, 3);
+    if (yard) {
+      rect(-29, -18, 29, 26, "#28607230", ink, 4);
+      hatch(rect(-GABLE_X, NORTH_FACADE_Z, GABLE_X, SOUTH_FACADE_Z, navy, ink, 3));
+      text("\u5B89 \u5C45 \u91CC   \xB7   \u5355 \u5143 \u697C", 720, Y(-3), 28);
+      text("\u5317 \u5DF7", 720, Y(-14), 19, faint);
+      for (const z of [SOUTH_FACADE_Z, 26]) {
+        line(X(-2), Y(z), X(2), Y(z), gold, 7);
+        text(z === 26 ? "\u9662\u95E8" : "\u5355\u5143\u95E8", 720, Y(z) - 21, 20, gold);
+      }
+      ctx.game.courtyardBoxes.forEach(({ x, z, name }, i) => {
+        const left = x < 0, edge = left ? 355 : 1085;
+        const ty = [388, 442, 555][i];
+        line(X(x), Y(z), edge, ty, faint);
+        line(edge, ty, left ? 62 : 1378, ty, faint);
+        text(name, left ? 62 : 1378, ty - 23, 23, ink, left ? "left" : "right");
+        c.fillStyle = gold;
+        c.fillRect(X(x) - 6, Y(z) - 6, 12, 12);
+      });
+      text("01   /   \u9662 \u5185 \u7D22 \u5F15", 62, 171, 23, gold, "left");
+      text("\u4E09\u5904\u53EF\u7FFB\u627E\u7684\u5730\u65B9", 62, 217, 21, faint, "left");
+      text("\u51FA \u53E3   /   \u5357 \u5899", 1378, 171, 23, gold, "right");
+      text("\u6700\u540E\u7528\u9662\u95E8\u94A5\u5319\u5F00\u9501", 1378, 217, 21, faint, "right");
+    } else if (roof) {
+      rect(-GABLE_X, NORTH_FACADE_Z, GABLE_X, SOUTH_FACADE_Z, "#28536966", ink, 3);
+      hatch(rect(-CORE_WALL_X, -6, CORE_WALL_X, 2, navy));
+      text("\u697C\u68AF\u95F4", X(0), Y(-2), 20);
+      text("\u5929 \u53F0", X(-14), Y(-2), 28);
+    } else {
+      const apts = ctx.apartments3.filter((a) => a.k === sheet - 1);
+      for (const a of apts) {
+        const cx = X(a.side * 14.5);
+        const state = !ctx.entryDoors3[a.aptIndex]?.locked ? "\u672A\u4E0A\u9501" : ctx.game.keysHeld.has("key-apt-" + a.aptIndex) ? "\u6301\u6709\u94A5\u5319" : "\u4E0A\u9501";
+        const known = visible.filter((r) => r.aptIndex === a.aptIndex);
+        const outline = rect(a.side * CORE_WALL_X, NORTH_FACADE_Z, a.side * GABLE_X, SOUTH_FACADE_Z, navy);
+        hatch(outline);
+        text(a.num + "  /  " + state + "    \xB7    \u5DF2\u7ED8 " + known.length + " \u95F4", cx, 132, 22, gold);
+        if (!known.length) text("\u5C1A \u672A \u52D8 \u67E5", cx, Y(-2), 24, faint);
+        for (const r of known) {
+          const mark = rooms.get(r), color = [ink, rust, mint][mark];
+          const box = r.isMezz ? rect(a.side * 18, 6.6, a.side * 26.8, 10.1, navy, color) : rect(
+            a.planToWorldX(r.u0),
+            r.z0,
+            a.planToWorldX(r.u1),
+            r.z1,
+            ["#204e5e", "#563d3b", "#20534e"][mark],
+            color,
+            3
+          );
+          const { x, y, w, h } = box;
+          hits.push({ ...box, room: r });
+          if (r.isMezz) {
+            const left = Math.min(a.planToWorldX(r.u0), a.planToWorldX(r.u1));
+            const ratio = Math.min((w - 30) / (r.u1 - r.u0), (h - 30) / (r.z1 - r.z0));
+            insets.set(r, {
+              dx: x + (w - ratio * (r.u1 - r.u0)) / 2 - left * ratio,
+              dy: y + (h - ratio * (r.z1 - r.z0)) / 2 - r.z0 * ratio,
+              ratio
+            });
+            text(["", "? ", "\u2713 "][mark] + r.name + " \xB7 \u9644\u56FE", x + w / 2, y + h - 14, 17, color);
+          } else {
+            text(["", "? ", "\u2713 "][mark] + r.name, x + w / 2, y + h / 2, 20, color, "center", w - 10);
+          }
+        }
+        for (const door of a._plannedDoors) {
+          if (!rooms.has(a._roomById.get(door.aId)) || !rooms.has(a._roomById.get(door.bId))) continue;
+          const vertical = door.axis === "z";
+          const x = X(a.planToWorldX(vertical ? door.fixedPlan : door.cPlan));
+          const y = Y(vertical ? door.cZ : door.fixedPlan);
+          const d = door.w * scale / 2, dx = vertical ? 0 : d, dy = vertical ? d : 0;
+          line(x - dx, y - dy, x + dx, y + dy, gold, 6);
+        }
+        if (known.includes(a.foyer)) line(X(a.side * CORE_WALL_X), Y(0.64), X(a.side * CORE_WALL_X), Y(1.56), gold, 7);
+      }
+      for (const b of balconies) {
+        if (b.k === sheet - 1) rect(b.minX, 6, b.maxX, b.maxZ, "#345b65");
+      }
+      rect(-CORE_WALL_X, -6, CORE_WALL_X, 6, "#173746", ink);
+      for (let i = 0; i < 10; i++) line(X(-1.65), Y(-5.5 + i * 0.42), X(1.65), Y(-5.5 + i * 0.42), faint);
+      text("\u697C\u68AF", 720, Y(0.2), 20);
+      text(sheet === 1 ? "\u95E8\u5385" : "\u697C\u9053", 720, Y(4), 19, faint);
+    }
+    function project(p2) {
+      const inset = insets.get(p2.loft);
+      return inset ? [inset.dx + p2.x * inset.ratio, inset.dy + p2.z * inset.ratio - 7] : [X(p2.x), Y(p2.z)];
+    }
+    c.save();
+    c.beginPath();
+    c.rect(18, 98, 1404, 545);
+    c.clip();
+    c.beginPath();
+    for (let i = 0; i <= index; i++) {
+      const p2 = trail[i];
+      if (p2.floor !== sheet) continue;
+      if (i && p2.join) c.lineTo(...project(p2));
+      else c.moveTo(...project(p2));
+    }
+    c.strokeStyle = "#ffcf79b0";
+    c.lineWidth = 3;
+    c.setLineDash([6, 5]);
+    c.stroke();
+    c.restore();
+    const p = trail[index];
+    if (p.floor === sheet) {
+      c.save();
+      c.translate(...project(p));
+      c.rotate(-p.yaw);
+      if (p.loft) c.scale(0.67, 0.67);
+      c.beginPath();
+      c.moveTo(0, -20);
+      c.lineTo(13, 13);
+      c.lineTo(0, 7);
+      c.lineTo(-13, 13);
+      c.closePath();
+      c.fillStyle = gold;
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = "#482e1e";
+      c.stroke();
+      c.restore();
+    }
+    text("\u25B2 \u671D\u5411     \u2504 \u8DB3\u8FF9     \u2501 \u95E8\u53E3", 48, 684, 21, gold, "left");
+    if (!yard && !roof) {
+      text("? \u5F85\u67E5", 416, 684, 21, rust);
+      text("\u2713 \u5DF2\u67E5", 528, 684, 21, mint);
+    }
+    text("\u697C\u56FE\u79CD\u5B50  /  " + ctx.gameSeed, 904, 684, 19, faint);
+    line(1190, 684, 1190 + 5 * scale, 684, ink, 3);
+    for (let i = 0; i <= 5; i++) line(1190 + i * scale, 677, 1190 + i * scale, 691, ink);
+    text("5 m", 1374, 684, 19, ink, "right");
+    return hits;
+  }
+  var ink, faint, gold, rust, mint, navy;
+  var init_surveyPlan = __esm({
+    "src/surveyPlan.js"() {
+      init_constants3();
+      ink = "#d5ebe4";
+      faint = "#8bb1b8";
+      gold = "#ffda91";
+      rust = "#ff9475";
+      mint = "#97e2bc";
+      navy = "#102c39";
+    }
+  });
+
+  // src/survey.js
+  function locate(ctx, env) {
+    const { player, entryDoors3 } = ctx;
+    if (player.mode !== "walk" || env.audioZone === "backrooms" || player.pos.y < -2) return null;
+    if (env.room) {
+      const room = env.room;
+      if (entryDoors3[room.aptIndex]?.locked) return null;
+      return Math.floor(room.aptIndex / 2) + 1;
+    }
+    if (env.balcony) return env.balcony.k + 1;
+    if (player.pos.y >= ROOF_Y - 0.25) return FLOORS + 1;
+    if (env.stairwell) return Math.max(1, Math.min(FLOORS, Math.round(player.pos.y / FLOOR_H) + 1));
+    return env.audioZone === "exterior" ? 0 : null;
+  }
+  function createSurvey(ctx) {
+    const { game, player } = ctx;
+    const byId = (name) => document.getElementById("survey" + name);
+    const modal = byId("Modal"), plan = byId("Plan"), range = byId("Range");
+    const rooms = /* @__PURE__ */ new Map(), balconies = /* @__PURE__ */ new Set();
+    const trail = [];
+    let last = null, sheet = 0, hits = [], envLabel = "";
+    function record(env, force = false) {
+      const floor = locate(ctx, env);
+      if (floor === null || game.hide?.inCabinet || game.phase === "finale") {
+        last = null;
+        return;
+      }
+      if (env.room && !rooms.has(env.room)) rooms.set(env.room, 0);
+      if (env.balcony) balconies.add(env.balcony);
+      const { x, z } = player.pos;
+      const distance = last ? Math.hypot(last.x - x, last.z - z) : Infinity;
+      const loft = env.room?.isMezz ? env.room : null;
+      const join = last?.floor === floor && last.loft === loft && distance < 1.5;
+      if (!force && join && distance < 0.6) return;
+      if (join && distance < 0.01) {
+        last.yaw = player.yaw;
+        last.time = game.playTime;
+        return;
+      }
+      if (trail.length >= 4096) trail.splice(0, 512);
+      last = { x, z, floor, loft, yaw: player.yaw, time: game.playTime, join };
+      trail.push(last);
+    }
+    let timer = null;
+    function stop() {
+      clearInterval(timer);
+      timer = null;
+      byId("Replay").textContent = "\u56DE\u653E\u8DB3\u8FF9";
+    }
+    byId("Replay").onclick = () => {
+      if (timer !== null) return stop();
+      if (range.value === range.max) range.value = "0";
+      follow();
+      byId("Replay").textContent = "\u6682\u505C\u56DE\u653E";
+      const stride = Math.ceil(trail.length / 360);
+      timer = setInterval(() => {
+        if (game.modalOpen !== "survey") return stop();
+        range.value = String(Math.min(Number(range.value) + stride, trail.length - 1));
+        follow();
+        if (range.value === range.max) stop();
+      }, 83);
+    };
+    function cycle(room) {
+      stop();
+      rooms.set(room, (rooms.get(room) + 1) % marks.length);
+      render();
+    }
+    function render(rebuild = true) {
+      const index = Number(range.value), point = trail[index];
+      const now2 = index === trail.length - 1;
+      byId("Time").textContent = (now2 ? "\u73B0\u5728 " : "\u8DB3\u8FF9 ") + clock(point.time);
+      byId("Status").textContent = "\u6240\u5728\u4F4D\u7F6E \xB7 " + envLabel;
+      for (const [i, btn] of Array.from(byId("Sheets").children).entries()) {
+        btn.setAttribute("aria-pressed", String(i === sheet));
+      }
+      const visible = [...rooms.keys()].filter((r) => Math.floor(r.aptIndex / 2) + 1 === sheet);
+      if (rebuild) renderRoomList(visible);
+      hits = drawPlan(plan, ctx, {
+        sheet,
+        title: sheets[sheet],
+        trail,
+        index,
+        visible,
+        rooms,
+        balconies,
+        time: clock(point.time),
+        now: now2
+      });
+    }
+    function renderRoomList(visible) {
+      const list = byId("Rooms");
+      const focused = Array.from(list.children).indexOf(document.activeElement);
+      list.replaceChildren();
+      if (visible.length) {
+        list.append("\u70B9\u51FB\u623F\u95F4\u6807\u8BB0");
+        for (const r of visible) {
+          const btn = document.createElement("button");
+          btn.dataset.mark = rooms.get(r);
+          btn.textContent = r.num + " " + r.name + " \xB7 " + marks[rooms.get(r)];
+          btn.onclick = () => cycle(r);
+          list.append(btn);
+        }
+      } else if (sheet > 0 && sheet <= FLOORS) {
+        list.append("\u8D70\u8FDB\u623F\u95F4\u540E\u4F1A\u81EA\u52A8\u7ED8\u5165\u56FE\u7EB8\u3002\u70B9\u51FB\u623F\u95F4\u53EF\u6807\u4E3A\u5F85\u67E5\u3001\u5DF2\u67E5\u6216\u6E05\u9664\u6807\u8BB0\u3002");
+      }
+      if (focused >= 0) list.children[focused]?.focus({ preventScroll: true });
+    }
+    function follow(force = false) {
+      const previous = sheet;
+      sheet = trail[Number(range.value)].floor;
+      render(force || previous !== sheet);
+    }
+    function locateNow() {
+      stop();
+      byId("Replay").disabled = range.disabled = trail.length < 2;
+      range.max = String(trail.length - 1);
+      range.value = range.max;
+      follow(true);
+    }
+    sheets.forEach((label, i) => {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = () => {
+        stop();
+        sheet = i;
+        render();
+      };
+      byId("Sheets").append(button);
+    });
+    range.oninput = () => {
+      stop();
+      follow();
+    };
+    byId("Locate").onclick = locateNow;
+    byId("Close").onclick = () => game.closeModals();
+    byId("Save").onclick = () => {
+      stop();
+      const link = document.createElement("a");
+      link.download = "\u5B89\u5C45\u91CC-" + ctx.gameSeed + "-" + sheets[sheet] + "-" + Math.floor(trail[range.value].time) + "s.png";
+      link.href = plan.toDataURL("image/png");
+      link.click();
+    };
+    function hit(e) {
+      const box = plan.getBoundingClientRect();
+      const x = (e.clientX - box.left) * plan.width / box.width;
+      const y = (e.clientY - box.top) * plan.height / box.height;
+      return hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+    }
+    plan.onpointermove = (e) => {
+      plan.style.cursor = hit(e) ? "pointer" : "default";
+    };
+    plan.onclick = (e) => {
+      const target = hit(e);
+      if (target) cycle(target.room);
+    };
+    function open(env) {
+      if (game.modalOpen) return;
+      if (game.phase === "finale" || game.keysHeld.has("key-gate") && !game.won) return ctx.notify("\uFF3B\u522B\u770B\u56FE\u4E86\uFF0C\u5FEB\u5F80\u9662\u95E8\u8DD1\uFF01\uFF3D");
+      if (game.hide?.inCabinet) return ctx.notify("\uFF3B\u67DC\u91CC\u592A\u7A84\uFF0C\u644A\u4E0D\u5F00\u56FE\u7EB8\u3002\uFF3D");
+      if (locate(ctx, env) === null) return ctx.notify("\uFF3B\u8FD9\u91CC\u5BF9\u4E0D\u4E0A\u56FE\u7EB8\uFF0C\u56DE\u5230\u697C\u9053\u6216\u9662\u5B50\u518D\u8BD5\u3002\uFF3D");
+      record(env, true);
+      envLabel = env.label;
+      game.modalOpen = "survey";
+      player.keys.clear();
+      modal.style.display = "flex";
+      locateNow();
+      modal.querySelector(".survey-desk").scrollTop = 0;
+      (range.disabled ? byId("Close") : range).focus({ preventScroll: true });
+      if (document.pointerLockElement) document.exitPointerLock();
+    }
+    function close() {
+      stop();
+      modal.style.display = "none";
+    }
+    return { record, open, close };
+  }
+  var sheets, marks, clock;
+  var init_survey = __esm({
+    "src/survey.js"() {
+      init_constants3();
+      init_surveyPlan();
+      sheets = ["\u9662\u843D", ...Array.from({ length: FLOORS }, (_, k) => k + 1 + "F"), "\u5929\u53F0"];
+      marks = ["\u672A\u6807", "\u5F85\u67E5", "\u5DF2\u67E5"];
+      clock = (seconds) => [Math.floor(seconds / 60), Math.floor(seconds % 60)].map((n) => String(n).padStart(2, "0")).join(":");
     }
   });
 
@@ -53670,6 +54102,7 @@ uniform float uTime;`
       init_gameplay();
       init_hideCabinets();
       init_backrooms();
+      init_survey();
       init_entityNav();
       init_whispers();
       init_anomaly();
@@ -53845,6 +54278,7 @@ uniform float uTime;`
       ctx.isBlockedLOS = isBlockedLOS;
       var game = initGameplay(ctx, player, {
         seed: gameSeed,
+        onCloseSurvey: () => survey.close(),
         onResumeGame: () => {
           if (!params.has("test") && state === "playing") requestLock();
         }
@@ -53858,6 +54292,7 @@ uniform float uTime;`
       createDetector(ctx);
       createWhispers(ctx);
       createAnomalySystem(ctx);
+      var survey = createSurvey(ctx);
       window.__game = game;
       window.__gameHooks = ctx.hooks;
       var composer = new EffectComposer(renderer);
@@ -54018,7 +54453,7 @@ uniform float uTime;`
       });
       document.addEventListener("pointerlockchange", () => {
         pointerLocked = document.pointerLockElement === canvas;
-        if (game.modalOpen === "journal" || game.modalOpen === "note") return;
+        if (game.modalOpen === "journal" || game.modalOpen === "note" || game.modalOpen === "survey") return;
         if (!pointerLocked && state === "playing" && !params.has("test")) {
           state = "menu";
           overlay.style.display = "flex";
@@ -54043,6 +54478,21 @@ uniform float uTime;`
         dragging = false;
       });
       window.addEventListener("keydown", (e) => {
+        if (game.modalOpen === "survey") {
+          if (e.code === "Tab") {
+            const controls = document.querySelectorAll("#surveyModal button, #surveyModal input");
+            const first = controls[0], last = controls[controls.length - 1];
+            if (document.activeElement === (e.shiftKey ? first : last)) {
+              e.preventDefault();
+              (e.shiftKey ? last : first).focus();
+            }
+          }
+          if (["Escape", "KeyB"].includes(e.code)) {
+            e.preventDefault();
+            if (!e.repeat) game.closeModals();
+          }
+          return;
+        }
         if (game.modalOpen) {
           if (!e.repeat && ["Escape", "Tab", "KeyE", "Space", "Enter"].includes(e.code)) {
             e.preventDefault();
@@ -54063,6 +54513,10 @@ uniform float uTime;`
         if (e.code === "Tab" && state === "playing") {
           e.preventDefault();
           if (!e.repeat) game.toggleJournal();
+          return;
+        }
+        if (e.code === "KeyB" && state === "playing") {
+          if (!e.repeat) survey.open(resolveEnvironment(player.pos));
           return;
         }
         if (e.code === "KeyM") {
@@ -54278,7 +54732,7 @@ uniform float uTime;`
         const uPlan = Math.abs(x) - 2.2;
         for (const b of ctx.balconies || []) {
           if (x >= b.minX && x <= b.maxX && z >= 5.85 && z <= b.maxZ + 0.05 && Math.abs(y - b.y) < 2.2) {
-            return { label: b.k + 1 + "F \u9633\u53F0\uFF08\u9732\u5929\u96E8\u53F0\uFF09", indoor: 0.12, audioZone: "exterior", stairwell: false };
+            return { label: b.k + 1 + "F \u9633\u53F0\uFF08\u9732\u5929\u96E8\u53F0\uFF09", indoor: 0.12, audioZone: "exterior", stairwell: false, balcony: b };
           }
         }
         const inExpandedFootprint = Math.abs(x) < 26.85 && z > -10.35 && z < 5.88 && y < 17.85;
@@ -54322,7 +54776,7 @@ uniform float uTime;`
           }
           if (best) {
             if (!game.visitedApts.has(best.aptIndex)) game.visitedApts.add(best.aptIndex);
-            return { label: best.num + " \u5BA4 \xB7 " + best.name, indoor: 0.9, audioZone: "apt", stairwell: false };
+            return { label: best.num + " \u5BA4 \xB7 " + best.name, indoor: 0.9, audioZone: "apt", stairwell: false, room: best };
           }
           const aptIdx = Math.max(0, Math.min(5, Math.round(y / 3))) * 2 + (x < 0 ? 0 : 1);
           return { label: APT_LABELS[aptIdx] + " \u5BA4 \xB7 \u5BA4\u5185", indoor: 0.88, audioZone: "apt", stairwell: false };
@@ -54431,6 +54885,7 @@ uniform float uTime;`
           if (tickNow && ctx.audio.ready && c.pos.distanceTo(player.pos) < 5.5) ctx.audio.clockTick(c.pos);
         }
         const envInfo = resolveEnvironment(player.pos);
+        if (state === "playing") survey.record(envInfo);
         atmosphere.update(dt, envInfo.indoor, envInfo.audioZone);
         ctx.audio.update(dt, camera, envInfo.indoor, envInfo.audioZone, player.pos);
         tvFilterTimer += dt;

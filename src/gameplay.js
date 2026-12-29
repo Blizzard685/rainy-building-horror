@@ -584,6 +584,7 @@ export function initGameplay(ctx, player, deps = {}) {
       game.winOverlayDismissed = true;
     }
     if (winOverlay) winOverlay.style.display = 'none';
+    if (game.modalOpen === 'survey') deps.onCloseSurvey();
     game.modalOpen = null;
     if (deps.onResumeGame) deps.onResumeGame();
   };
@@ -976,7 +977,7 @@ function buildCourtyardContainers(ctx, mgr) {
     W.addCollider(cx - 1.2, cx + 1.2, groundY, groundY + 0.46, cz - 0.7, cz + 0.7, 'flowerbed');
     // White weathered paper tag lying on top of lid (non-emissive)
     addPaperLabel(ctx, io.lidPivot, '花坛', 0.32, 0.16, -0.35, 0.048, 0.52, { rx: -Math.PI / 2, bg: '#d8ccb0', fg: '#5a2018' });
-    out.push({ name: '砖花坛', io });
+    out.push({ name: '砖花坛', io, x: cx, z: cz });
   }
 
   // 2. Green iron mailbox on a sturdy post in courtyard (绿铁信箱) at (3.4, ..., 10.2)
@@ -990,7 +991,7 @@ function buildCourtyardContainers(ctx, mgr) {
     });
     // Painted white plate on mailbox door front (moves with door!)
     if (io.doors && io.doors[0]) addPaperLabel(ctx, io.doors[0].group, '信 箱', 0.34, 0.17, io.doors[0].dirX * io.doors[0].leafW * 0.5, io.doors[0].doorH * 0.6, 0.056, { bg: '#e6dcc0', fg: '#a32219' });
-    out.push({ name: '绿铁信箱', io });
+    out.push({ name: '绿铁信箱', io, x: mx, z: mz });
   }
 
   // 3. Tarp-covered wooden crate stack under outdoor clothesline (晾衣绳下防雨布杂物堆) at (-2.2, -0.45, 15.8)
@@ -1009,7 +1010,7 @@ function buildCourtyardContainers(ctx, mgr) {
       label: '晾衣绳下盖防雨布的杂物箱', bodyTint: 0x7d8a78, lidTint: 0x58665b, useFabric: true
     });
     addPaperLabel(ctx, io.lidPivot, '杂物', 0.3, 0.15, 0, 0.048, 0.55, { rx: -Math.PI / 2, bg: '#ddd0ae', fg: '#222018' });
-    out.push({ name: '晾衣绳下防雨布杂物箱', io });
+    out.push({ name: '晾衣绳下防雨布杂物箱', io, x: cx, z: cz });
   }
 
   return out;
