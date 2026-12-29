@@ -1,0 +1,179 @@
+{
+  "rainErrors": [],
+  "battery": {
+    "init": 900,
+    "cur": 900,
+    "perCell": 360
+  },
+  "roomStats": {
+    "minAll": 5,
+    "maxAll": 7,
+    "minNS": 4,
+    "maxNS": 7,
+    "minFloor": 4,
+    "maxFloor": 6,
+    "minRoomArea": 14.6,
+    "maxRoomArea": 167.2,
+    "perApt": [
+      {
+        "num": "101",
+        "kind": "suite",
+        "all": 6,
+        "ns": 6,
+        "floor": 6,
+        "ratio": 4.74,
+        "avgArea": 66.3
+      },
+      {
+        "num": "102",
+        "kind": "loft",
+        "all": 7,
+        "ns": 7,
+        "floor": 6,
+        "ratio": 5.44,
+        "avgArea": 58.9
+      },
+      {
+        "num": "201",
+        "kind": "loft",
+        "all": 7,
+        "ns": 7,
+        "floor": 6,
+        "ratio": 5.44,
+        "avgArea": 58.9
+      },
+      {
+        "num": "202",
+        "kind": "enfilade",
+        "all": 6,
+        "ns": 5,
+        "floor": 5,
+        "ratio": 4.04,
+        "avgArea": 67.8
+      },
+      {
+        "num": "301",
+        "kind": "enfilade",
+        "all": 6,
+        "ns": 6,
+        "floor": 6,
+        "ratio": 4.19,
+        "avgArea": 58.8
+      },
+      {
+        "num": "302",
+        "kind": "flat",
+        "all": 6,
+        "ns": 6,
+        "floor": 6,
+        "ratio": 4.74,
+        "avgArea": 66.3
+      },
+      {
+        "num": "401",
+        "kind": "suite",
+        "all": 5,
+        "ns": 4,
+        "floor": 4,
+        "ratio": 4.61,
+        "avgArea": 96.1
+      },
+      {
+        "num": "402",
+        "kind": "loft",
+        "all": 7,
+        "ns": 7,
+        "floor": 6,
+        "ratio": 5.44,
+        "avgArea": 58.9
+      },
+      {
+        "num": "501",
+        "kind": "loft",
+        "all": 7,
+        "ns": 7,
+        "floor": 6,
+        "ratio": 5.44,
+        "avgArea": 58.9
+      },
+      {
+        "num": "502",
+        "kind": "enfilade",
+        "all": 5,
+        "ns": 5,
+        "floor": 5,
+        "ratio": 4.2,
+        "avgArea": 70.5
+      },
+      {
+        "num": "601",
+        "kind": "flat",
+        "all": 6,
+        "ns": 6,
+        "floor": 6,
+        "ratio": 4.19,
+        "avgArea": 58.8
+      },
+      {
+        "num": "602",
+        "kind": "suite",
+        "all": 7,
+        "ns": 6,
+        "floor": 6,
+        "ratio": 4.58,
+        "avgArea": 64.1
+      }
+    ]
+  },
+  "overlaps": 0,
+  "hideCab": {
+    "roomsWithCab": 75,
+    "totalAptRooms": 75,
+    "brCabs": 13
+  },
+  "afterFlashOff": {
+    "flashOn": false,
+    "batterySeconds": 600,
+    "fullDark": false
+  },
+  "clapAfterFlashOffBefore30Min": {
+    "litByClap": 7,
+    "maxLampLevel": 0.956
+  },
+  "clapAt30Min": {
+    "litByClap": 0,
+    "maxLampLevel": 0
+  },
+  "ambientIntensities": [
+    0.65
+  ],
+  "post": {
+    "altarSpawned": true,
+    "errors": [],
+    "roomsInfo": {
+      "pos": [
+        -8.849999999999998,
+        0.004,
+        -1.7000000000000002
+      ],
+      "cam": [
+        -8.849999999999998,
+        1.624,
+        -1.7000000000000002
+      ],
+      "yaw": 0,
+      "pitch": -0.17292221981616887,
+      "mode": "walk",
+      "calls": 3519,
+      "triangles": 6882964,
+      "fps": 98,
+      "quality": "high",
+      "buildMs": 3062,
+      "lamps": 122,
+      "doors": 74,
+      "mergedMeshes": 124,
+      "errors": []
+    }
+  },
+  "errs": []
+}

@@ -1,0 +1,595 @@
+{
+  "seed": 777777,
+  "pass": true,
+  "checks": [
+    {
+      "section": "0.首屏DOM与素材来源"
+    },
+    {
+      "id": "dom.overlay_card",
+      "pass": true,
+      "detail": {
+        "overlayDirectKids": [
+          "card"
+        ],
+        "hasControlsInsideCard": true
+      }
+    },
+    {
+      "id": "credits.image_complete",
+      "pass": true,
+      "detail": {
+        "imgCount": 18,
+        "audCount": 31,
+        "total": 49,
+        "badImg": []
+      }
+    },
+    {
+      "id": "credits.audio_cc0_complete",
+      "pass": true,
+      "detail": {
+        "count": 31,
+        "badAud": []
+      }
+    },
+    {
+      "id": "light.whitelist_baseline",
+      "pass": true,
+      "detail": {
+        "point": 10,
+        "spot": 3,
+        "dir": 1,
+        "amb": 1,
+        "ambientInt": [
+          0.65
+        ],
+        "nonSoundLamps": 0
+      }
+    },
+    {
+      "section": "A.电池/全黑三条件/拍手/寿命"
+    },
+    {
+      "id": "bat.init_900_per_360",
+      "pass": true,
+      "detail": {
+        "init": 900,
+        "per": 360
+      }
+    },
+    {
+      "id": "bat.load_now_plus_360",
+      "pass": true,
+      "detail": {
+        "after": 480,
+        "spare": 1
+      }
+    },
+    {
+      "id": "clap.with_charge_lights_lamps_no_fullDark",
+      "pass": true,
+      "detail": {
+        "litClap": 7,
+        "lampBefore": 0,
+        "lampAfter": 7,
+        "fullDark": false
+      }
+    },
+    {
+      "id": "fulldark.three_conditions_required",
+      "pass": true,
+      "detail": {
+        "noFullDarkWithSpare": true,
+        "noFullDarkWithCharge": true
+      }
+    },
+    {
+      "id": "fulldark.activates_when_all_three_met",
+      "pass": true,
+      "detail": {
+        "fullDark": true,
+        "soundLampBrightness": 0
+      }
+    },
+    {
+      "id": "clap.30min_aging_no_light",
+      "pass": true,
+      "detail": {
+        "litAfterAging": 0,
+        "rawLampBrightness": 0
+      }
+    },
+    {
+      "section": "A2.六类全黑事件/权重/组合不重复/拿电池退出"
+    },
+    {
+      "id": "anomaly.all_six_force_spawn",
+      "pass": true,
+      "detail": {
+        "mountCount": 1898,
+        "sixForce": {
+          "jumpscare": {
+            "ok": true,
+            "type": "jumpscare"
+          },
+          "dualImage": {
+            "ok": true,
+            "type": "dualImage"
+          },
+          "gaze": {
+            "ok": true,
+            "type": "gaze"
+          },
+          "backroomsEntity": {
+            "ok": true,
+            "type": "backroomsEntity"
+          },
+          "impossibleRoom": {
+            "ok": true,
+            "type": "impossibleRoomMeta"
+          },
+          "roomMutation": {
+            "ok": true,
+            "type": "roomMutation"
+          }
+        },
+        "activeNonMeta": 5,
+        "portalsInDark": 1
+      }
+    },
+    {
+      "id": "anomaly.visual_same_floor_only_101",
+      "pass": true,
+      "detail": {
+        "jumpscare": {
+          "okN": 8,
+          "maxFloorDiff": 0
+        },
+        "dualImage": {
+          "okN": 8,
+          "maxFloorDiff": 0.004
+        },
+        "gaze": {
+          "okN": 8,
+          "maxFloorDiff": 0.004
+        }
+      }
+    },
+    {
+      "id": "anomaly.weights_visual_high_no_repeat",
+      "pass": true,
+      "detail": {
+        "n": 600,
+        "typeHits": {
+          "jumpscare": 172,
+          "dualImage": 167,
+          "gaze": 133,
+          "backroomsEntity": 49,
+          "impossibleRoom": 41,
+          "roomMutation": 38
+        },
+        "visual": 472,
+        "spatial": 128,
+        "repeats": 0,
+        "visualToSpatialRatio": 3.69
+      }
+    },
+    {
+      "id": "anomaly.gaze_eyes_track_viewer",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "plusX": 0.00752,
+        "minusX": -0.00769
+      }
+    },
+    {
+      "id": "anomaly.dual_image_dark_swap_and_relight_reveal",
+      "pass": true,
+      "detail": {
+        "ok": true,
+        "darkSkin": "horror",
+        "litSkin": "horror",
+        "switched": 1
+      }
+    },
+    {
+      "id": "anomaly.exit_fullDark_cleans_portals_and_events",
+      "pass": true,
+      "detail": {
+        "fullDark": false,
+        "portalsAfterBattery": 0,
+        "anomalyCountAfter": 0
+      }
+    },
+    {
+      "id": "anomaly.reenter_combo_not_repeat",
+      "pass": true,
+      "detail": {
+        "newCombo": "jumpscare:v0",
+        "lastCombo": "gaze:v1"
+      }
+    },
+    {
+      "section": "A3.钥匙链结构（11户链+院门钥匙+链外第12户）"
+    },
+    {
+      "id": "chain.11_plus_gate_and_free_12th_apt",
+      "pass": true,
+      "detail": {
+        "doorChainCount": 11,
+        "aptKeys": 11,
+        "gateKeys": [
+          "key-gate"
+        ],
+        "freeIdx": 10,
+        "initialFreeLocked": false
+      }
+    },
+    {
+      "section": "B.拍手微动静（克制/方位/真实录音/重击/厨房门）"
+    },
+    {
+      "id": "whisper.cooldown_blocks_rapid_claps",
+      "pass": true,
+      "detail": {
+        "ev1": true,
+        "ev2": false
+      }
+    },
+    {
+      "id": "whisper.quiet_ratio_direction_tags_real_clips",
+      "pass": true,
+      "detail": {
+        "quietRatio": 0.717,
+        "dirSet": {
+          "left": 11,
+          "right": 4,
+          "behind": 12,
+          "front": 7
+        },
+        "dirMismatches": [],
+        "sampleClips": [
+          "cup_saucer",
+          "laugh_woman",
+          "whisper_creepy",
+          "laugh_woman",
+          "drawer_move",
+          "laugh_evil"
+        ]
+      }
+    },
+    {
+      "id": "whisper.debug_spawn_footsteps_voice",
+      "pass": true,
+      "detail": [
+        {
+          "type": "footsteps",
+          "subtype": "receding",
+          "dirTag": "right",
+          "clips": [
+            "step_far_neighbour"
+          ]
+        },
+        {
+          "type": "voice",
+          "subtype": "breath_above_stairs",
+          "dirTag": "front",
+          "clips": [
+            "breath_heavy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "whisper.kitchen_door_never_locks_apartment_doors",
+      "pass": true,
+      "detail": {
+        "kitchenDoorEvents": 9,
+        "doorTouchedIds": [
+          "int3-0-1",
+          "int3-0-1",
+          "int3-0-1",
+          "int3-0-1",
+          "int3-0-1",
+          "int3-0-1",
+          "int3-0-1",
+          "int3-0-1"
+        ]
+      }
+    },
+    {
+      "id": "whisper.big_event_reserved_and_triggers",
+      "pass": true,
+      "detail": {
+        "bigBefore": 0,
+        "bigAfter": 1,
+        "evType": "bigEvent"
+      }
+    },
+    {
+      "section": "D.躲藏柜（3柜可进可出/60秒放弃/5分钟安全/憋气）"
+    },
+    {
+      "id": "hide.cabinet_60s_giveup_300s_safe_and_exit",
+      "pass": true,
+      "detail": [
+        {
+          "id": "hidecab-0-r0",
+          "entActiveBefore": true,
+          "entered": true,
+          "inCabDuring": true,
+          "breathAfter10": 0.286,
+          "hidSec": 61,
+          "drift": 0,
+          "rewarded": true,
+          "safeDelta": 299,
+          "entGaveUp": true,
+          "exitted": true,
+          "standOk": true
+        },
+        {
+          "id": "hidecab-0-r1",
+          "entActiveBefore": true,
+          "entered": true,
+          "inCabDuring": true,
+          "breathAfter10": 0.286,
+          "hidSec": 61,
+          "drift": 0,
+          "rewarded": true,
+          "safeDelta": 299,
+          "entGaveUp": true,
+          "exitted": true,
+          "standOk": true
+        },
+        {
+          "id": "hidecab-0-r2",
+          "entActiveBefore": true,
+          "entered": true,
+          "inCabDuring": true,
+          "breathAfter10": 0.286,
+          "hidSec": 61,
+          "drift": 0,
+          "rewarded": true,
+          "safeDelta": 299,
+          "entGaveUp": true,
+          "exitted": true,
+          "standOk": true
+        }
+      ]
+    },
+    {
+      "section": "E.偷钥匙迁移与可达性"
+    },
+    {
+      "id": "relocate.steal_preserves_item_reachable_and_announced",
+      "pass": true,
+      "detail": {
+        "notesDelta": 4,
+        "stolenBannerVisible": true,
+        "stealOutcomes": [
+          {
+            "kid": "key-apt-7",
+            "ok": true,
+            "sameObj": true,
+            "relocInfo": "厨房的「储物抽屉柜」",
+            "pathReachable": true,
+            "taken": false
+          },
+          {
+            "kid": "key-apt-3",
+            "ok": true,
+            "sameObj": true,
+            "relocInfo": "挑高客厅的「木斗柜」",
+            "pathReachable": true,
+            "taken": false
+          },
+          {
+            "kid": "key-apt-8",
+            "ok": true,
+            "sameObj": true,
+            "relocInfo": "次卧的「书桌抽屉台」",
+            "pathReachable": true,
+            "taken": false
+          },
+          {
+            "kid": "key-apt-0",
+            "ok": true,
+            "sameObj": true,
+            "relocInfo": "主卧的「书桌抽屉台」",
+            "pathReachable": true,
+            "taken": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "relocate.negative_locked_apt_unreachable",
+      "pass": true,
+      "detail": {
+        "lockedAptIdx": 4,
+        "negReloc": false
+      }
+    },
+    {
+      "section": "F.盖革探测仪（藏密室/开关惊动/距离间隔/锁门不探）"
+    },
+    {
+      "id": "detector.in_secret_room_and_interval_monotonic",
+      "pass": true,
+      "detail": {
+        "detItemExists": true,
+        "detItemInSecret": true,
+        "intervals": [
+          0.0973,
+          0.249,
+          0.5015,
+          0.9445,
+          1.35
+        ]
+      }
+    },
+    {
+      "id": "detector.no_detector_denied_and_locked_apt_excluded",
+      "pass": true,
+      "detail": {
+        "toggleWithout": false,
+        "lockedLeaked": [],
+        "detectableCount": 6
+      }
+    },
+    {
+      "id": "detector.pickup_toggle_and_sound_triggers_whispers",
+      "pass": true,
+      "detail": {
+        "pickedDet": true,
+        "toggledOn": true,
+        "detTrigBefore": 0,
+        "detTrigAfter": 7,
+        "totalBursts": 9
+      }
+    },
+    {
+      "id": "detector.detector_optional_all_12_keys_in_normal_slots",
+      "pass": true,
+      "detail": {
+        "mainKeyCount": 12,
+        "keysInSecret": 0
+      }
+    },
+    {
+      "section": "G.终局（院门钥匙/红光/上层实体/10s/等速/开门/走出通关）"
+    },
+    {
+      "id": "finale.gate_key_starts_finale_red_lights",
+      "pass": true,
+      "detail": {
+        "collectedGate": true,
+        "active": true,
+        "redLightActive": true,
+        "finaleRed": true
+      }
+    },
+    {
+      "id": "finale.red_light_reuses_whitelisted_pool",
+      "pass": true,
+      "detail": {
+        "preFinaleLights": {
+          "point": 10,
+          "spot": 3,
+          "dir": 1,
+          "amb": 1,
+          "ambientInt": [
+            0.65
+          ],
+          "nonSoundLamps": 0
+        },
+        "lightsInFinale": {
+          "point": 10,
+          "spot": 3,
+          "dir": 1,
+          "amb": 1,
+          "ambientInt": [
+            0.65
+          ],
+          "nonSoundLamps": 0
+        }
+      }
+    },
+    {
+      "id": "finale.entity_spawns_on_upper_floor",
+      "pass": true,
+      "detail": {
+        "entityFloorY": 3,
+        "playerFloorYAtStart": 0,
+        "upper": {
+          "x": 0,
+          "y": 3,
+          "z": 0.95,
+          "fallback": false
+        }
+      }
+    },
+    {
+      "id": "finale.ten_second_countdown_before_chase",
+      "pass": true,
+      "detail": {
+        "chasingAt4_5": false,
+        "chaseStartElapsed": 10
+      }
+    },
+    {
+      "id": "finale.entity_equal_run_speed_cap_4_6",
+      "pass": true,
+      "detail": {
+        "cap": 4.6,
+        "maxEntitySpeed": 4.6
+      }
+    },
+    {
+      "id": "finale.real_E_ray_unlocks_courtyard_gate",
+      "pass": true,
+      "detail": {
+        "gateUnlockedByE": true,
+        "eAimTried": [
+          {
+            "aim": [
+              -0.1,
+              1.08,
+              26
+            ],
+            "gateUnlocked": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "finale.walk_out_across_gate_wins_and_shows_overlay",
+      "pass": true,
+      "detail": {
+        "escaped": true,
+        "won": true,
+        "finaleEscaped": true,
+        "maxZ": 26.26,
+        "walkSteps": 25,
+        "winVisible": true,
+        "caughtCount": 0
+      }
+    },
+    {
+      "section": "H.负向自检"
+    },
+    {
+      "id": "negative.harness_catches_false_condition",
+      "pass": true,
+      "detail": {
+        "fakeChecks": [
+          {
+            "id": "deliberate_failure",
+            "pass": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "negative.inverted_monotonicity_rejected",
+      "pass": true,
+      "detail": {
+        "negInterval": true
+      }
+    }
+  ],
+  "baseLights": {
+    "point": 10,
+    "spot": 3,
+    "dir": 1,
+    "amb": 1,
+    "ambientInt": [
+      0.65
+    ],
+    "nonSoundLamps": 0
+  },
+  "pageErrorsLocal": [],
+  "pageErrors": []
+}
