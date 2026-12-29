@@ -566,6 +566,7 @@ export function initGameplay(ctx, player, deps = {}) {
     if (!journalModal) return;
     renderJournalContent();
     journalModal.style.display = 'flex';
+    journalModal.querySelector('.dark-panel').scrollTop = 0;
     if (noteModal) noteModal.style.display = 'none';
     game.modalOpen = 'journal';
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
@@ -586,6 +587,48 @@ export function initGameplay(ctx, player, deps = {}) {
     game.modalOpen = null;
     if (deps.onResumeGame) deps.onResumeGame();
   };
+
+  function renderClues(list) {
+    const filters = document.getElementById('journalFilters');
+    const labels = { note: '纸条', sticky: '便签', key: '钥匙', stolen: '失窃', place: '地点', item: '物品' };
+    const groups = [
+      ['全部', null], ['纸条与便签', ['note', 'sticky']], ['拾取', ['key', 'item']],
+      ['失窃', ['stolen']], ['地点', ['place']]
+    ];
+    const entries = game.notesLog.slice().reverse();
+    filters.replaceChildren();
+    list.replaceChildren();
+    for (const entry of entries) {
+      const card = document.createElement('article');
+      card.dataset.kind = entry.kind;
+      const header = document.createElement('header');
+      const time = document.createElement('span');
+      time.textContent = (labels[entry.kind] || '记录') + ' · ' + fmtTime(Math.floor(entry.playTime));
+      header.append(time, entry.title);
+      const body = document.createElement('div');
+      body.textContent = entry.text;
+      card.append(header, body);
+      list.append(card);
+    }
+    if (!entries.length) {
+      list.textContent = '还没有读到任何线索。去院子里或各户玄关信报袋找找纸条吧。';
+      return;
+    }
+    for (const [name, kinds] of groups) {
+      const count = kinds ? entries.filter(n => kinds.includes(n.kind)).length : entries.length;
+      if (!count) continue;
+      const button = document.createElement('button');
+      button.textContent = name + ' ' + count;
+      button.setAttribute('aria-pressed', String(!kinds));
+      button.addEventListener('click', () => {
+        for (const tab of filters.children) tab.setAttribute('aria-pressed', String(tab === button));
+        for (const card of list.children) card.hidden = !!kinds && !kinds.includes(card.dataset.kind);
+        list.scrollTop = 0;
+      });
+      filters.append(button);
+    }
+    list.scrollTop = 0;
+  }
 
   function renderJournalContent() {
     const kBox = document.getElementById('journalKeys');
@@ -610,15 +653,7 @@ export function initGameplay(ctx, player, deps = {}) {
       gChip.textContent = '院子大门（最后一把钥匙）' + (gUnlocked ? ' ✓ 已开锁' : (hasG ? ' 🔑 有院门钥匙' : ' 🔒 未拿到钥匙'));
       kBox.appendChild(gChip);
     }
-    if (cBox) {
-      if (!game.notesLog.length) cBox.innerHTML = '<div style="color:#8c97a2;font-size:13px">还没有读到任何线索。去院子里或各户玄关信报袋找找纸条吧。</div>';
-      else {
-        cBox.innerHTML = game.notesLog.slice().reverse().map(n => {
-          const safeT = String(n.title).replace(/</g, '&lt;'), safeB = String(n.text).replace(/</g, '&lt;').replace(/\n/g, '<br>');
-          return '<div style="margin-bottom:12px;padding:10px 12px;background:rgba(230,215,175,0.07);border-left:2px solid rgba(216,174,88,0.5);border-radius:3px"><div style="font-weight:700;color:#e6d2a2;margin-bottom:5px;font-size:13px">' + safeT + '</div><div style="color:#c6cdd4;font-size:12.5px;line-height:1.65">' + safeB + '</div></div>';
-        }).join('');
-      }
-    }
+    if (cBox) renderClues(cBox);
     if (sBox) {
       const dc = game.doorChainCount || 11;
       const chainOpenCount = game.chainOrder.slice(0, dc).filter(a => game.unlockedRooms.has(a)).length;

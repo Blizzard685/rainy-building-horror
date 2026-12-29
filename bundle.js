@@ -46438,6 +46438,7 @@ uniform float uTime;`
       if (!journalModal) return;
       renderJournalContent();
       journalModal.style.display = "flex";
+      journalModal.querySelector(".dark-panel").scrollTop = 0;
       if (noteModal) noteModal.style.display = "none";
       game.modalOpen = "journal";
       try {
@@ -46459,6 +46460,50 @@ uniform float uTime;`
       game.modalOpen = null;
       if (deps.onResumeGame) deps.onResumeGame();
     };
+    function renderClues(list) {
+      const filters = document.getElementById("journalFilters");
+      const labels = { note: "\u7EB8\u6761", sticky: "\u4FBF\u7B7E", key: "\u94A5\u5319", stolen: "\u5931\u7A83", place: "\u5730\u70B9", item: "\u7269\u54C1" };
+      const groups = [
+        ["\u5168\u90E8", null],
+        ["\u7EB8\u6761\u4E0E\u4FBF\u7B7E", ["note", "sticky"]],
+        ["\u62FE\u53D6", ["key", "item"]],
+        ["\u5931\u7A83", ["stolen"]],
+        ["\u5730\u70B9", ["place"]]
+      ];
+      const entries = game.notesLog.slice().reverse();
+      filters.replaceChildren();
+      list.replaceChildren();
+      for (const entry of entries) {
+        const card = document.createElement("article");
+        card.dataset.kind = entry.kind;
+        const header = document.createElement("header");
+        const time = document.createElement("span");
+        time.textContent = (labels[entry.kind] || "\u8BB0\u5F55") + " \xB7 " + fmtTime(Math.floor(entry.playTime));
+        header.append(time, entry.title);
+        const body = document.createElement("div");
+        body.textContent = entry.text;
+        card.append(header, body);
+        list.append(card);
+      }
+      if (!entries.length) {
+        list.textContent = "\u8FD8\u6CA1\u6709\u8BFB\u5230\u4EFB\u4F55\u7EBF\u7D22\u3002\u53BB\u9662\u5B50\u91CC\u6216\u5404\u6237\u7384\u5173\u4FE1\u62A5\u888B\u627E\u627E\u7EB8\u6761\u5427\u3002";
+        return;
+      }
+      for (const [name, kinds] of groups) {
+        const count = kinds ? entries.filter((n) => kinds.includes(n.kind)).length : entries.length;
+        if (!count) continue;
+        const button = document.createElement("button");
+        button.textContent = name + " " + count;
+        button.setAttribute("aria-pressed", String(!kinds));
+        button.addEventListener("click", () => {
+          for (const tab of filters.children) tab.setAttribute("aria-pressed", String(tab === button));
+          for (const card of list.children) card.hidden = !!kinds && !kinds.includes(card.dataset.kind);
+          list.scrollTop = 0;
+        });
+        filters.append(button);
+      }
+      list.scrollTop = 0;
+    }
     function renderJournalContent() {
       const kBox = document.getElementById("journalKeys");
       const cBox = document.getElementById("journalClues");
@@ -46482,15 +46527,7 @@ uniform float uTime;`
         gChip.textContent = "\u9662\u5B50\u5927\u95E8\uFF08\u6700\u540E\u4E00\u628A\u94A5\u5319\uFF09" + (gUnlocked ? " \u2713 \u5DF2\u5F00\u9501" : hasG ? " \u{1F511} \u6709\u9662\u95E8\u94A5\u5319" : " \u{1F512} \u672A\u62FF\u5230\u94A5\u5319");
         kBox.appendChild(gChip);
       }
-      if (cBox) {
-        if (!game.notesLog.length) cBox.innerHTML = '<div style="color:#8c97a2;font-size:13px">\u8FD8\u6CA1\u6709\u8BFB\u5230\u4EFB\u4F55\u7EBF\u7D22\u3002\u53BB\u9662\u5B50\u91CC\u6216\u5404\u6237\u7384\u5173\u4FE1\u62A5\u888B\u627E\u627E\u7EB8\u6761\u5427\u3002</div>';
-        else {
-          cBox.innerHTML = game.notesLog.slice().reverse().map((n) => {
-            const safeT = String(n.title).replace(/</g, "&lt;"), safeB = String(n.text).replace(/</g, "&lt;").replace(/\n/g, "<br>");
-            return '<div style="margin-bottom:12px;padding:10px 12px;background:rgba(230,215,175,0.07);border-left:2px solid rgba(216,174,88,0.5);border-radius:3px"><div style="font-weight:700;color:#e6d2a2;margin-bottom:5px;font-size:13px">' + safeT + '</div><div style="color:#c6cdd4;font-size:12.5px;line-height:1.65">' + safeB + "</div></div>";
-          }).join("");
-        }
-      }
+      if (cBox) renderClues(cBox);
       if (sBox) {
         const dc = game.doorChainCount || 11;
         const chainOpenCount = game.chainOrder.slice(0, dc).filter((a) => game.unlockedRooms.has(a)).length;
