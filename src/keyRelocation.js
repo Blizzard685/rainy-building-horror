@@ -279,7 +279,7 @@ export function createKeyRelocation(ctx) {
         : '\n（这把钥匙仍然拿得到：位置已经过可达性检查，没有放进任何锁死的门后。）'),
       'stolen');
 
-    ctx.notify('［钥匙被它拿走了！看上方红字位置］', 3.5, true);
+    ctx.notify('钥匙被拿走了。去向记在了线索本里。', 3.5, true);
     state.bannerUntil = g.playTime + 120;
 
     // Spatial key jingle at old spot + receding footsteps in direction of destination
@@ -357,7 +357,7 @@ export function createKeyRelocation(ctx) {
         }
       }
       if (!missing.length) { el.style.display = 'none'; return; }
-      el.innerHTML = '<b style="color:#ffb08a">⚠ 钥匙被它拿走了，得重新去找：</b><br>' + missing.slice(0, 2).map(s => s.replace(/</g, '&lt;')).join('<br>') + (missing.length > 2 ? ' …' : '') + '<div style="font-size:11px;color:#d8b8a8;margin-top:2px">位置均可在已开启区域到达（按 Tab 看详细线索）</div>';
+      el.innerHTML = '<b style="color:#ffb08a">钥匙失窃</b><br>' + missing.slice(0, 2).map(s => s.replace(/</g, '&lt;')).join('<br>') + (missing.length > 2 ? ' …' : '') + '<div style="font-size:11px;color:#d8b8a8;margin-top:2px">Tab　线索本</div>';
       el.style.display = 'block';
     },
 

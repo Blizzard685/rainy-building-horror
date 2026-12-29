@@ -103,14 +103,12 @@ export function createFinale(ctx) {
     if (!state.active || state.escaped || !ctx.game || ctx.game.escaped) { el.style.display = 'none'; return; }
     el.style.display = 'block';
     if (!state.chaseStarted) {
-      el.textContent = '全院冒红光！它就在上一层 —— ' + Math.max(0, Math.ceil(state.countdown)) + ' 秒后开始追逐 · 趁现在往楼下跑！';
+      el.textContent = '南院门　　' + Math.max(0, Math.ceil(state.countdown)) + ' 秒';
       el.style.background = 'rgba(60,6,6,0.88)';
     } else {
       const p = ctx.player.pos, ep = ctx.entity3.pos;
       const d = Math.hypot(p.x - ep.x, p.z - ep.z, (p.y - ep.y) * 1.4);
-      el.textContent = state.gateUnlocked
-        ? ('院门已开！冲出去！（它在身后约 ' + d.toFixed(1) + ' 米）')
-        : ('它追来了！到南墙铁大门用院门钥匙开门（E 或直接撞门）！（约 ' + d.toFixed(1) + ' 米）');
+      el.textContent = state.gateUnlocked ? '门开了，出去！' : '南墙铁门　·　E 开锁';
       el.style.background = d < 7 ? 'rgba(120,8,8,0.92)' : 'rgba(60,6,6,0.88)';
     }
   }
@@ -152,7 +150,6 @@ export function createFinale(ctx) {
     ctx.audio.playClip('whisper_four', { pos: { x: ep.x, y: ep.y + 1.4, z: ep.z }, volume: 0.85, refDist: 3.5, tag: 'finale_whisper', priority: true });
 
     g.notifyStatsDirty = true;
-    ctx.notify('［咔！整栋楼所有灯泡一齐冒出红光——楼上的天花板上传来一声怪叫！还有 10 秒，拿上院门钥匙往下跑！］', 7.5);
     if (ctx.fireHook) ctx.fireHook('finaleStart', { gateKeyId: 'key-gate', playTime: g.playTime, entityFloorY: state.entityFloorY });
     if (g.updateObjective) g.updateObjective();
     if (g.updateHUD) g.updateHUD(true);
@@ -181,7 +178,6 @@ export function createFinale(ctx) {
       ctx.audio.playClip('door_squeak', { pos: gp, volume: 1.0, refDist: 2.5, tag: 'gate_open_creak' });
       ctx.audio.playClip('metal_hit', { pos: gp, volume: 0.6, tag: 'gate_lock_drop' });
     }
-    ctx.notify('［咔哒——大铁锁掉在地上，两扇铁门向外荡开！快冲出去！］', 5.0);
     if (ctx.fireHook) { ctx.fireHook('gateUnlocked', {}); ctx.fireHook('gateOpen', {}); }
     return true;
   }
@@ -255,7 +251,6 @@ export function createFinale(ctx) {
           const ep = ctx.entity3.pos;
           ctx.audio.playClip('laugh_evil', { pos: { x: ep.x, y: ep.y + 1.6, z: ep.z }, volume: 1.0, rate: 0.85, refDist: 4.0, maxDist: 60, tag: 'chase_roar', priority: true });
           ctx.audio.playClip('door_slam_heavy', { pos: { x: ep.x, y: ep.y + 1.2, z: ep.z }, volume: 0.95, refDist: 4.0, tag: 'chase_slam', priority: true });
-          ctx.notify('［十秒到了——它从楼上一层嚎叫着冲下来了！跑！去院子大门！］', 5.5);
           if (ctx.fireHook) ctx.fireHook('finaleChaseStart', { playTime: g.playTime });
         }
       } else {

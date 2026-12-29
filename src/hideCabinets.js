@@ -549,7 +549,6 @@ export function buildHideCabinets(ctx) {
         ctx.audio.woodCreak(new THREE.Vector3(io.cx, io.y + 1.1, io.cz), false);
         ctx.audio.playClip('door_creak', { pos: { x: io.cx, y: io.y + 1.2, z: io.cz }, volume: 0.65, rate: 0.85, tag: 'hide_door' });
       }
-      ctx.notify('［按住 C 憋气 · E 出来］', 2.2);
       if (ctx.fireHook) ctx.fireHook('hideStart', { cabinetId: io.id, roomKey: io.aptIndex + ':' + io.roomId });
       return true;
     },
@@ -636,7 +635,7 @@ export function buildHideCabinets(ctx) {
           g.safeUntil = h.safeUntil;
           if (ctx.entity3) ctx.entity3.giveUp('hide_60s');
           if (ctx.audio) ctx.audio.playClip('step_far_neighbour', { pos: { x: player.pos.x + 1.5, y: player.pos.y + 0.5, z: player.pos.z - 3 }, volume: 0.5, rate: 0.8, tag: 'hide_relief' });
-          ctx.notify('［它走了——接下来 5 分钟安全］', 3.2, true);
+          ctx.notify('脚步声远了。', 3.2, true);
           if (ctx.fireHook) ctx.fireHook('hideSafePeriod', { safeUntil: h.safeUntil, completedCount: h.completedCount });
         }
 
@@ -647,7 +646,9 @@ export function buildHideCabinets(ctx) {
         }
         if (hideStatus) {
           const sec = Math.floor(h.hiddenSeconds);
-          hideStatus.textContent = sec < 60
+          hideStatus.textContent = !ctx.detailedHints
+            ? (h.holdBreath ? '松开 C 换气' : '按住 C 屏息　·　E 离开')
+            : sec < 60
             ? `已躲藏 ${sec} / 60 秒` + (h.holdBreath ? ' · 憋气中…' : ' · 按住 C 憋气 · E 出柜')
             : `已安全（它已放弃） · 按 E 离开柜子`;
         }

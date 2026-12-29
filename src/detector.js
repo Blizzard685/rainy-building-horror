@@ -135,7 +135,7 @@ export function createDetector(ctx) {
     toggle(force) {
       ensureGameState();
       if (!state.has && !(ctx.game && ctx.game.inventory && ctx.game.inventory.detector)) {
-        ctx.notify('［还没有探测仪（全黑时留意楼里墙上多出来的门）］', 2.2);
+        ctx.notify('还没找到探测仪。', 2.2);
         if (ctx.audio) ctx.audio.switchClick();
         return false;
       }

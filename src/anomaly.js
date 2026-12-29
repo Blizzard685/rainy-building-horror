@@ -1,3 +1,4 @@
+import { createLandingTrace } from './landingTrace.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng, APT_NUMS } from './constants3.js';
@@ -23,6 +24,7 @@ const WEIGHTS = { jumpscare: 30, dualImage: 26, gaze: 22, backroomsEntity: 8, im
 export function createAnomalySystem(ctx) {
   const seed = ((ctx.gameSeed || 20261225) ^ 0x66cc9944) >>> 0;
   const rng = makeRng(seed);
+  const landingTrace = createLandingTrace(ctx);
 
   const state = {
     active: false,
@@ -430,22 +432,26 @@ export function createAnomalySystem(ctx) {
         rec.revealed = false;
         rec.removeAt = rec.life + 0.4;
       }
+    } else if (Number.isFinite(rec.removeAt)) {
+      rec._done = rec.life >= rec.removeAt;
     } else {
       rec.age += dt;
-      if (Number.isFinite(rec.removeAt) && rec.life >= rec.removeAt) { rec._done = true; rec.mesh.visible = false; return; }
       const pos = rec.mesh.position;
       const dPlayer = pos.distanceTo(ctx.camera.position);
       const litByFlash = dPlayer < 9.0 && isFlashOnTarget(pos, 1.05);
-      const litByLightning = dPlayer < 15 && isLightningLit(pos) && angleFromViewDeg(pos) < 105;
+      const litByLightning = dPlayer < 15 && isLightningLit(pos) && angleFromViewDeg(pos) < 58 && hasLOS(pos);
       if (litByFlash || litByLightning) {
         rec.revealed = true;
-        rec.revealTimer = 0.58;
+        rec.revealTimer = litByFlash ? 0.48 : 0.26;
         rec.revealCount++;
         rec.mesh.visible = true;
         state.jumpscareReveals++;
-        ctx.player.shakeTime = Math.max(ctx.player.shakeTime || 0, 0.36);
-        ctx.audio.playClip('metal_hit', { pos: { x: pos.x, y: pos.y, z: pos.z }, volume: 0.9, rate: 1.25, refDist: 2.0, tag: 'js_sting', priority: true });
-        ctx.audio.playClip('breath_agitated', { pos: { x: pos.x, y: pos.y, z: pos.z }, volume: 0.85, rate: 1.2, refDist: 1.8, tag: 'js_breath', priority: true });
+        // Let the thunder carry lightning reveals. Never stack a metal hit,
+        // a breath and a forced camera shake on every glimpse.
+        if (!litByLightning) ctx.audio.playClip('breath_agitated', {
+          pos: { x: pos.x, y: pos.y, z: pos.z }, volume: 0.46, rate: 0.93,
+          refDist: 1.8, tag: 'js_breath', priority: true
+        });
         state.lastJumpscare = { variantKey: rec.variantKey, pos: { x: pos.x, y: pos.y, z: pos.z }, revealedAt: ctx.game ? ctx.game.playTime : 0, byFlash: litByFlash };
       } else if (rec.age > 24) {
         // Never illuminated -> creepily moves to a new hiding wall nearby (up to 2 times then expires quietly)
@@ -519,7 +525,7 @@ export function createAnomalySystem(ctx) {
         rec.setSkin('horror');
         rec.switchedCount++;
         state.dualSwitches++;
-        ctx.audio.playClip(rng.chance(0.5) ? 'whisper_creepy' : 'laugh_woman', { pos: { x: pos.x, y: pos.y, z: pos.z }, volume: 0.7, rate: 0.92, refDist: 2.0, tag: 'dual_reveal', priority: true });
+
         if (ctx.fireHook) ctx.fireHook('dualImageSwitch', { variantId: rec.variantId, skin: 'horror' });
       } else {
         rec.setSkin('normal');
@@ -527,13 +533,10 @@ export function createAnomalySystem(ctx) {
       rec.darkTimer = 0;
     } else {
       rec.darkTimer += dt;
-      if (rec.darkTimer >= 0.7 && !rec.darkSwitched) {
+      if (rec.darkTimer >= 0.7 && !rec.darkSwitched && angleFromViewDeg(pos) > 64) {
         rec.darkSwitched = true;
         rec.setSkin('horror');
         state.dualDarkSwaps++;
-        if (pos.distanceTo(ctx.camera.position) < 8.0) {
-          ctx.audio.playClip('whisper_creepy', { pos: { x: pos.x, y: pos.y, z: pos.z }, volume: 0.5, rate: 0.85, refDist: 2.2, tag: 'dual_darkswap' });
-        }
       }
     }
     rec.wasLit = litNow;
@@ -915,7 +918,7 @@ export function createAnomalySystem(ctx) {
 
     const rec = {
       type: 'roomMutation', variantId: variant, group, colliders: [col], room, apt, spot,
-      announced: source === 'reenter', playerInRoomAtSpawn: false,
+      playerInRoomAtSpawn: false,
       cleanup() {
         if (group.parent) group.parent.remove(group);
         disposeGroupGeometries(group);
@@ -929,7 +932,6 @@ export function createAnomalySystem(ctx) {
       ctx.audio.playClip('metal_hit', { pos: { x: spot.wx, y: room.floorY + 1.2, z: spot.wz }, volume: 0.85, rate: 0.42, refDist: 3.0, maxDist: 45, reverbSend: 0.8, tag: 'ritual_bell' });
       ctx.audio.playClip('wind_interior', { pos: { x: spot.wx, y: room.floorY + 2.2, z: spot.wz }, volume: 0.32, refDist: 4.0, tag: 'ritual_wind' });
     }
-    if (source === 'reenter') ctx.notify('［这屋子变样了……］', 3.0);
 
     state.roomMutationCount++;
     state.roomMutationThisSession++;
@@ -1019,6 +1021,7 @@ export function createAnomalySystem(ctx) {
     const g = ctx.game;
     state.active = true;
     state.sessionId++;
+    landingTrace.begin();
     state.sessionSpawned = [];
     state.roomMutationThisSession = 0;
     state.cooldowns = { jumpscare: 0, dualImage: 0, gaze: 0, backroomsEntity: 0, impossibleRoom: 0, roomMutation: 0 };
@@ -1042,6 +1045,7 @@ export function createAnomalySystem(ctx) {
   }
 
   function cleanupAll(reason = 'exit') {
+    landingTrace.clear();
     const countBefore = activeRecords.length;
     let extraCleaned = 0;
     for (const rec of activeRecords) {
@@ -1134,6 +1138,7 @@ export function createAnomalySystem(ctx) {
       const combo = { type, variantIndex: variantIndex || 0, signature: type + ':v' + (variantIndex || 0) };
       state.active = true;
       state.sessionId++;
+      landingTrace.begin();
       state.sessionSpawned = [];
       state.roomMutationThisSession = 0;
       state.previousCombo = state.comboSignature;
@@ -1204,6 +1209,8 @@ export function createAnomalySystem(ctx) {
 
       if (!state.active) enterSession({ fallbackTick: true });
 
+      landingTrace.update(dt);
+
       // ---- Per-type active update & lifecycle ----
       const nowT = g.playTime;
       for (let i = activeRecords.length - 1; i >= 0; i--) {
@@ -1213,14 +1220,6 @@ export function createAnomalySystem(ctx) {
         else if (rec.type === 'dualImage') updateDualImage(rec, dt);
         else if (rec.type === 'gaze') updateGaze(rec, dt);
         else if (rec.type === 'backroomsEntity') updateBackroomsEntity(rec, dt);
-        else if (rec.type === 'roomMutation') {
-          // Announce mutation subtly when player approaches mutated room (spatial bell/whisper already played at spawn)
-          const loc = ctx.navGraph ? ctx.navGraph.locateRoom(player.pos) : null;
-          if (!rec.announced && loc && loc.room === rec.room) {
-            rec.announced = true;
-            ctx.notify('［这间屋子变样了……］', 3.0);
-          }
-        }
         if (rec._done) {
           rec.cleanup();
           activeRecords.splice(i, 1);

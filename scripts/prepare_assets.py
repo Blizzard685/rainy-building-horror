@@ -269,7 +269,25 @@ def process_images():
     return out, credits
 
 
+# Standalone originals are bundled by esbuild as data URLs. Do not add them
+# to IMAGE_ASSETS as well (that would duplicate the bytes in the HTML).
+# Source: OpenAI ImageGen, generated specifically for this project by Codex.
+# License: project-original artwork, as registered in ASSETS.md and src/noir.js.
+FRONT_ART = {"courtyard.webp": "雨夜院落主菜单底图", "lime.webp": "旧楼灰泥表面细节"}
+
+
+def check_front_art():
+    for name, role in FRONT_ART.items():
+        path = ROOT / "src" / "art" / name
+        with Image.open(path) as image:
+            if image.format != "WEBP":
+                raise ValueError(f"Expected WebP: {path}")
+            image.verify()
+            print(role, name, image.size)
+
+
 def main():
+    check_front_art()
     clips = process_audio()
     imgs, img_credits = process_images()
 

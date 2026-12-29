@@ -26,15 +26,16 @@ const report = await page.evaluate((seed) => {
 
   // --- 0. Start overlay DOM & asset credits integrity ---
   section('0.首屏DOM与素材来源');
-  const cardControls = document.querySelector('#overlay > .card > .controls');
-  const overlayDirectKids = Array.from(document.querySelectorAll('#overlay > *')).map(el => el.id || el.className || el.tagName);
-  assert(!!cardControls && overlayDirectKids.length === 1 && overlayDirectKids[0] === 'card', 'dom.overlay_card', { overlayDirectKids, hasControlsInsideCard: !!cardControls });
+  const pages = [...document.querySelectorAll('#overlay #front [data-page]')];
+  assert(!!document.querySelector('#front #startBtn') && pages.length === 3 &&
+    pages.every(btn => document.querySelector('#drawer #' + btn.dataset.page)) &&
+    !!document.querySelector('#guide dl'), 'dom.overlay_navigation', { pages: pages.map(b => b.dataset.page) });
   const IC = R.assetCredits.image, AC = R.assetCredits.audio;
   const imgKeys = Object.keys(IC), audKeys = Object.keys(AC);
   const badImg = imgKeys.filter(k => !IC[k].author || !IC[k].license || !IC[k].source || String(IC[k].source).includes('《》') || (IC[k].acc && !/《[^》]+》/.test(IC[k].source)));
   const initialFreeLocked = ctx.entryDoors3[g.freeApartmentIndex].locked;
   const badAud = audKeys.filter(k => !AC[k].title || !AC[k].author || AC[k].license !== 'CC0' || !AC[k].source_page_url);
-  assert(imgKeys.length === 18 && audKeys.length === 31 && badImg.length === 0, 'credits.image_complete', { imgCount: imgKeys.length, audCount: audKeys.length, total: imgKeys.length + audKeys.length, badImg });
+  assert(imgKeys.length === 20 && IC.courtyard && IC.lime && audKeys.length === 31 && badImg.length === 0, 'credits.image_complete', { imgCount: imgKeys.length, audCount: audKeys.length, total: imgKeys.length + audKeys.length, badImg });
   assert(audKeys.length >= 31 && badAud.length === 0, 'credits.audio_cc0_complete', { count: audKeys.length, badAud });
 
   // Light whitelist baseline (before finale)
@@ -166,7 +167,11 @@ const report = await page.evaluate((seed) => {
     R.player.flashOn = false; for (const l of ctx.lamps) { l.level = 0; l.timer = 0; }
     const savedFlashEnv = ctx.atmosphere.flash; ctx.atmosphere.flash = 0;
     for (let i = 0; i < 12; i++) R.anomaly.update(0.1);
+    assert(drec.currentSkin === 'normal', 'anomaly.dual_stays_normal_in_view', { skin: drec.currentSkin });
+    R.lookAt(dp.x + fx * 5, dp.y, dp.z + fz * 5);
+    for (let i = 0; i < 12; i++) R.anomaly.update(0.1);
     const darkSkin = drec.currentSkin;
+    R.lookAt(dp.x, dp.y, dp.z);
     R.player.flashOn = true; g.batterySeconds = 500; R.player.updateFlashlight(0.016);
     for (let i = 0; i < 5; i++) R.anomaly.update(0.1);
     const litSkin = drec.currentSkin;

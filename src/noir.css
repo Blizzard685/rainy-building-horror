@@ -1,0 +1,110 @@
+/* Main menu: no panel over the photograph. Keep all type live. */
+#overlay {
+  position: fixed; inset: 0; z-index: 10; display: flex; align-items: center;
+  background: #091013 center 42% / cover no-repeat; overflow: hidden;
+  font-family: "STSong", "SimSun", serif; color: #ede7d7;
+}
+#overlay::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg,#020607a8,transparent 64%), linear-gradient(0deg,#0104069c,transparent 27%);
+}
+.rain {
+  position: absolute; inset: -150px; pointer-events: none; transform: skewX(-9deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rain i { position: absolute; height: 6vh; width: 1px; background: linear-gradient(transparent,#dae5f81f); animation: fall linear infinite; }
+  @keyframes fall { to { transform:translateY(calc(100vh + 300px)); } }
+}
+#front, #drawer { position: relative; margin-left: 9vw; }
+.address { display: flex; align-items: center; gap: 14px; font-size: clamp(14px,1.18vw,21px); letter-spacing: .4em; color: #c7beac; }
+.address i { width: 48px; height: 1px; background: #a54e36; }
+h1 {
+  margin: 4vh 0 8vh -.05em; font: bold clamp(50px,min(7.3vw,13vh),144px)/1.1 "KaiTi","STKaiti","SimSun",serif;
+  letter-spacing: .17em; filter: url(#weathered); color: #e2decf;
+}
+h1 span { display: block; padding-left: 1.08em; }
+#overlay button { border: 0; color: inherit; background: none; padding: 0; font-family: inherit; }
+#overlay nav { display: grid; gap: clamp(6px,1.3vh,20px); justify-items: start; }
+#overlay nav button { position: relative; text-align: left; letter-spacing: .37em; font-size: clamp(17px,1.45vw,30px); padding: 6px 0; color: #bdbdb6; }
+#overlay nav button::before { content: ""; position: absolute; top: 50%; right: calc(100% + 16px); width: 0; height: 2px; background: #cb543d; transition: width .23s; }
+#overlay nav:not(:has(button:hover,button:focus-visible)) #startBtn::before,
+#overlay nav button:is(:hover,:focus-visible)::before { width: 3.6vw; }
+#overlay nav #startBtn, #overlay button:hover { color: #fff3d8; }
+#overlay nav #startBtn { font-size: clamp(22px,2vw,38px); }
+#drawer {
+  max-height: 88vh; overflow: auto; width: min(500px,84vw);
+  padding: clamp(20px,3vw,46px); background: #090f11eb; border-top: 1px solid #987b57;
+  font: 15px/1.85 "Microsoft YaHei",sans-serif;
+}
+#drawer h2 { font: 28px "SimSun",serif; letter-spacing: .3em; margin: 0 0 22px; }
+#drawer p { color: #a9b0ae; font-size: 14px; }
+#drawer dl { font-size: 14px; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; }
+#drawer dt { color: #cfb28a; }
+#drawer dd { margin: 0; }
+#drawer .presets, .settings, .qbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings { align-items: center; gap: 20px; }
+.settings label { width: 100%; display: flex; justify-content: space-between; }
+#drawer input { accent-color: #b7674b; }
+#drawer input[type=range] { width: 70%; }
+.assistance { display: block; margin-top: 22px; }
+#drawer button.chip { border: 1px solid #ffffff30; padding: 6px 10px; }
+#drawer button.chip:is(:hover,.active) { background: #dfc5a3; color: #231d18; }
+#drawer #goBack { color: #d3b486; margin-top: 24px; }
+@media (max-aspect-ratio: 1/1) { #overlay { background-position: 68% center; } #overlay::before { background:#0008; } }
+@media (max-height: 420px) { #front { max-height:96vh; overflow:auto; padding-right:12px; } h1 { margin-bottom:12px; } }
+
+/* Quiet by default. Keep the original full readout available with H. */
+#hud:not(.detailed) :is(#survivalPanel,#questPanel,#zoneLabel,#hints,#modeBadge,#darkBanner,#safeBanner),
+#hud.detailed #cell { display: none; }
+#cell { position:absolute; bottom:5vh; left:3.5vw; color:#e1dac2; display:flex; align-items:center; gap:12px; opacity:.74; font:13px Consolas,monospace; }
+#cell i { position: relative; width: 32px; height: 12px; border:1px solid; padding:2px; border-radius:2px; }
+#cell i::before { content:""; display:block; background:currentColor; width:var(--charge,100%); height:100%; }
+#cell i::after { content:""; position:absolute; right:-4px; top:2px; width:2px; height:6px; background:currentColor; }
+#cell.off { opacity:.34; }
+#cell.low { color:#ff8667; opacity:1; }
+#hud:not(.detailed) #prompt, #hud #subtitle {
+  padding: 5px 10px; font: 16px/1.6 "SimSun", serif; color:#efe6d6; border:none; box-shadow:none;
+  background:transparent; text-shadow:0 1px 4px black,0 1px 10px black; white-space:normal; text-align:center;
+}
+#hud:not(.detailed) #prompt { bottom:22%; font:14px "Microsoft YaHei",sans-serif; letter-spacing:2px; }
+#hud #subtitle { bottom:6%; width:min(74vw,640px); }
+#hud #finaleBanner { top:7%; background:linear-gradient(90deg, transparent, #230505b0,transparent) !important; border:0; box-shadow:none; font:20px "SimSun",serif; letter-spacing:4px; }
+#hud #hidePanel, #hud #detectorPanel, #hud #survivalPanel, #hud #questPanel { border:0; border-radius:0; background:#05080799; }
+#hud #hidePanel { bottom:9%; }
+#hud #detectorPanel { left:auto; right:3vw; bottom:4vh; }
+#hud #stolenBanner { border-radius:0; border-width:0 0 1px; }
+#journalGoal { display:block; margin:12px 0; color:#dcc59f; font:16px/1.7 "KaiTi",serif; }
+.dark-panel { background:linear-gradient(100deg,#202724,#161c1b); border:1px solid #756b56; border-radius:1px; }
+.dark-panel h2 { font: 25px "SimSun",serif; }
+.paper-sheet { transform:rotate(-1deg); border-radius:0; background:linear-gradient(105deg,#bca88255,transparent 30%,#72542922),repeating-linear-gradient(#e1d3b4 0 30px,#c4b795 30px 31px); }
+.btn-row .btn-main { border-radius:0; background:none; border-top:1px solid #a89165; color:#dac8a3; font-size:14px; }
+.paper-sheet .btn-main { color:#6d3627; }
+/* A clothbound ledger with a ruled paper insert. */
+#journalModal .dark-panel {
+  width: 940px; padding: 30px 40px 20px; color:#352f25; border:8px solid #323f38;
+  background: linear-gradient(90deg,#96765433,transparent 7%,transparent 39%,#6d51251c 41%,transparent 43%),
+    repeating-linear-gradient(#e1d5b9 0 30px,#cfc4aa 30px 31px);
+  box-shadow:inset 0 0 46px #6e52334d,0 22px 84px #000; scrollbar-color:#806446 #dfd1b3;
+}
+#journalModal h2 { font: bold 28px "KaiTi",serif; color:#352f25; letter-spacing:4px; }
+#journalGoal { color:#702e20; font:18px/1.6 "KaiTi",serif; }
+#journalModal .journal-grid { grid-template-columns: 37% 1fr; gap:7%; padding-top:12px; border-top:2px solid #6e4a3e; }
+#journalKeys { gap:0; border:1px solid #77634773; }
+#journalKeys div { padding:9px 6px; color:#504636; font:15px "SimSun",serif; text-align:center; border:1px solid #77634754; }
+#journalKeys div:last-child { grid-column:1/-1; }
+#journalKeys .held { color:#9d3023; font-weight:bold; outline:2px solid #9d3023; outline-offset:-3px; }
+#journalKeys .open { color:#40594b; text-decoration:line-through; }
+#journalStats, #journalStats span { color:#514634 !important; overflow-wrap:anywhere; }
+#journalStats summary { cursor:pointer; font-size:14px; }
+#journalFilters button { border:1px solid #7a6751; color:#503d2a; border-radius:0; }
+#journalFilters button[aria-pressed=true] { color:#f1e5cb; background:#784439; border-color:#784439; }
+#journalClues { color:#4e453c; font:17px/1.8 "KaiTi",serif; max-height:43vh; }
+#journalClues article { --ink:#433726; background:#fff9df4f; margin-bottom:14px; border-color:#927555; }
+#journalClues article[data-kind=stolen] { --ink:#83291c; background:#aa421514; }
+#journalClues article div { color:#342f25; }
+#journalModal .btn-main { color:#653a2a; border-color:#977755; }
+@media (max-width:720px) {
+  #journalModal .dark-panel { padding:18px; }
+  #journalModal .journal-grid { grid-template-columns:1fr; gap:16px; }
+  #journalKeys { grid-template-columns:repeat(2,1fr); }
+}
