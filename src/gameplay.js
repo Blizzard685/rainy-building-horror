@@ -433,7 +433,7 @@ export function initGameplay(ctx, player, deps = {}) {
       if (!mgr.takeLoot(item)) return false;
       game.inventory.detector = true;
       if (ctx.detector3) ctx.detector3.onPickup(item);
-      addNoteToLog('找到盖革探测仪', '在“不存在的房间”密室中找到了盖革计数器。按 G 开关探测：靠近当前能拿到的钥匙时咔哒声会越来越快（仍锁着的门里的钥匙探测不到）。注意：它会发出声响，使用它可能惊动黑暗里的东西。不拿它也能通关。', 'item');
+      addNoteToLog('盖革探测仪', '越靠近钥匙，响得越密。隔着锁住的门没反应。声音传得很远，记得按 G 关掉。', 'item');
       updateObjective();
       updateHUD(true);
       return true;
@@ -449,7 +449,7 @@ export function initGameplay(ctx, player, deps = {}) {
         if (ctx.finale3) ctx.finale3.start();
       } else {
         ctx.notify(item.label, 2.4, true);
-        addNoteToLog('拾到钥匙：' + item.label, '在探索中找到了「' + item.label + '」。对应的防盗门就在 ' + item.roomTarget + ' 室门口（楼道里门牌有标号）。', 'key');
+        addNoteToLog(item.label, '门牌　' + item.roomTarget, 'key');
         if (ctx.fireHook) ctx.fireHook('pickupKey', item.keyId, item.roomTarget);
       }
     } else if (item.type === 'battery') {
@@ -490,7 +490,7 @@ export function initGameplay(ctx, player, deps = {}) {
         if (rec && !rec.found) {
           rec.found = true;
           game.secretsFound = (ctx.secrets3 || []).filter(s => s.found).length;
-          ctx.notify('［发现隐蔽空间 ' + game.secretsFound + ' / ' + game.secretsTotal + '］', 2.8);
+          if (ctx.detailedHints) ctx.notify('隐蔽空间　' + game.secretsFound + ' / ' + game.secretsTotal, 2.8);
         }
       }
     }
@@ -539,7 +539,7 @@ export function initGameplay(ctx, player, deps = {}) {
 
   game.showNote = (title, body) => {
     if (game.phase === 'finale') { ctx.notify('来不及看了。', 2.2); return; }
-    if (game.hide && game.hide.inCabinet) { ctx.notify('［躲在柜子里先看不了——按 E 出来，按住 C 憋气］', 2.4); return; }
+    if (game.hide && game.hide.inCabinet) { ctx.notify('先出柜子。', 2.4); return; }
     if (!noteModal) return;
     noteTitle.textContent = title;
     noteBody.textContent = body;
@@ -551,7 +551,7 @@ export function initGameplay(ctx, player, deps = {}) {
 
   game.openJournal = () => {
     if (game.phase === 'finale') { ctx.notify('来不及看了。', 2.2); return; }
-    if (game.hide && game.hide.inCabinet) { ctx.notify('［躲在柜子里别开本子了——按住 C 憋气，按 E 出去］', 2.4); return; }
+    if (game.hide && game.hide.inCabinet) { ctx.notify('先出柜子。', 2.4); return; }
     if (!journalModal) return;
     updateObjective();
     document.getElementById('journalGoal').textContent = game.objectiveText;
@@ -748,7 +748,7 @@ export function initGameplay(ctx, player, deps = {}) {
     for (const aptIdx of doorChain) {
       const keyId = 'key-apt-' + aptIdx;
       if (game.keysHeld.has(keyId) && !game.unlockedRooms.has(aptIdx)) {
-        game.objectiveText = '手里有钥匙：去打开 ' + locLabel(aptIdx) + ' 的防盗门（门边按 E 开锁）。';
+        game.objectiveText = '钥匙对得上 ' + locLabel(aptIdx) + '。';
         return;
       }
     }
@@ -850,7 +850,7 @@ export function initGameplay(ctx, player, deps = {}) {
     game.soundLampBrightness = (game.fullDark || game.rawLampBrightness <= 0.001) ? 0 : game.rawLampBrightness;
     if (game.rawLampBrightness <= 0.001 && !game.lampDeadNotified) {
       game.lampDeadNotified = true;
-      ctx.notify('［声控灯彻底老化了，拍手也不会亮］', 3.0);
+      ctx.notify('声控灯坏了。', 3.0);
     }
 
     // Battery auto-reload timer after battery depletion

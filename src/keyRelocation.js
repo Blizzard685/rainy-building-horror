@@ -272,11 +272,11 @@ export function createKeyRelocation(ctx) {
     if (state.history.length > 60) state.history.shift();
     g.keyRelocation = state;
 
-    g.addNoteToLog('⚠ 钥匙被它拿走了：' + item.label,
-      '你听见钥匙串哗啦一声响，接着是拖着脚走路的声音——它进了' + fromDesc + '，把「' + item.label + '」带走了。\n\n新位置在：【' + chosen.categoryLabel + '】' + newDesc + '。' +
+    g.addNoteToLog('失窃　' + item.label,
+      '原来放在' + fromDesc + '。\n现在的位置　' + chosen.categoryLabel + ' · ' + newDesc +
       (chosen.destKind === 'backrooms'
-        ? '\n\n那把多出来的门目前还在楼里墙上（楼里没有这把钥匙被拿走前它不会消失）。循着门轴吱呀声或靠近门缝听到的钥匙叮当声找，门牌号不对的门就是它；进去后走廊互通，进去找到木桌即可拿回。'
-        : '\n（这把钥匙仍然拿得到：位置已经过可达性检查，没有放进任何锁死的门后。）'),
+        ? '\n\n听钥匙响，找门牌不对的那扇门。钥匙在里面的木桌上。取回来之前，门还会留着。'
+        : ''),
       'stolen');
 
     ctx.notify('钥匙被拿走了。去向记在了线索本里。', 3.5, true);

@@ -55,7 +55,7 @@ h1 span { display: block; padding-left: 1.08em; }
 
 /* Quiet by default. Keep the original full readout available with H. */
 #hud:not(.detailed) :is(#survivalPanel,#questPanel,#zoneLabel,#hints,#modeBadge,#darkBanner,#safeBanner),
-#hud.detailed #cell { display: none; }
+#hud.detailed #cell { display: none !important; }
 #cell { position:absolute; bottom:5vh; left:3.5vw; color:#e1dac2; display:flex; align-items:center; gap:12px; opacity:.74; font:13px Consolas,monospace; }
 #cell i { position: relative; width: 32px; height: 12px; border:1px solid; padding:2px; border-radius:2px; }
 #cell i::before { content:""; display:block; background:currentColor; width:var(--charge,100%); height:100%; }

@@ -11,17 +11,25 @@ function sole() {
     c.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
     c.fill();
   }
-  c.fillStyle = '#191817';
+  // Pale lime tracked across the black terrazzo, visible only in incident light.
+  c.fillStyle = '#988976';
   c.filter = 'blur(2px)';
-  dab(61, 202, 25, 32);
-  dab(84, 137, 13, 56, 0.14);
-  dab(64, 83, 42, 31, -0.25);
+  c.beginPath();
+  c.moveTo(29, 59);
+  c.bezierCurveTo(9, 71, 19, 101, 45, 108);
+  c.bezierCurveTo(81, 117, 50, 165, 41, 183);
+  c.bezierCurveTo(17, 234, 86, 257, 92, 214);
+  c.bezierCurveTo(95, 191, 84, 149, 99, 117);
+  c.bezierCurveTo(127, 58, 95, 76, 64, 55);
+  c.closePath();
+  c.fill();
   for (const [x, y, r] of [[34, 32, 13], [58, 30, 9], [76, 34, 8], [91, 40, 7], [103, 49, 6]]) dab(x, y, r, r * 1.22);
   c.filter = 'none';
-  for (let i = 0; i < 750; i++) {
-    c.globalCompositeOperation = i < 70 ? 'source-over' : 'destination-out';
-    c.globalAlpha = rng.range(0.15, 0.75);
-    dab(rng.range(8, 120), rng.range(8, 248), rng.range(0.4, 3), rng.range(0.5, 2));
+  for (let i = 0; i < 1600; i++) {
+    c.globalCompositeOperation = i < 90 ? 'source-over' : 'destination-out';
+    c.globalAlpha = rng.range(0.1, 0.85);
+    const size = i >= 90 && i < 160 ? 10 : 3;
+    dab(rng.range(8, 120), rng.range(8, 248), rng.range(0.4, size), rng.range(0.5, size * 0.7));
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -62,14 +70,15 @@ export function createLandingTrace(ctx) {
     if (marks) {
       elapsed += dt;
       if (elapsed > 30 || Math.abs(p.y - floor) > 2.8) return clear();
-      material.opacity = 0.9 * Math.min(1, (30 - elapsed) / 5);
+      material.opacity = 0.46 * Math.min(1, (30 - elapsed) / 5);
     }
     if (!onLanding || game.hide?.inCabinet || player.mode !== 'walk' || count >= 9) return;
     if (marks && k * FLOOR_H !== floor) return;
     wait -= dt;
     if (wait > 0) return;
     const side = count % 2 ? -1 : 1;
-    target.set(0.115 * side, k * FLOOR_H + 0.008, 4.7 - count * 0.5);
+    target.set(0.095 * side + 0.16 * Math.sin(count * 0.72), k * FLOOR_H + 0.008,
+      4.7 - count * 0.5 + 0.06 * Math.sin(count * 1.3));
     // Never materialize a print in the viewport. Looking down stops the gait.
     camera.updateMatrixWorld();
     ndc.copy(target).project(camera);
@@ -78,7 +87,7 @@ export function createLandingTrace(ctx) {
       floor = k * FLOOR_H;
       geometry = new THREE.PlaneGeometry(0.17, 0.31);
       material = new THREE.MeshStandardMaterial({
-        map: sole(), roughness: 0.22, transparent: true, opacity: 0.9, depthWrite: false
+        map: sole(), roughness: 0.22, transparent: true, opacity: 0.46, depthWrite: false
       });
       marks = new THREE.Group();
       marks.name = 'landingTrace';

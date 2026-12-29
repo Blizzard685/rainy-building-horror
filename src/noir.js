@@ -71,7 +71,7 @@ export function setupFront(overlay, startBtn) {
   return {
     reset,
     get detailed() { return details.checked; },
-    toggle() { details.click(); },
+    toggle() { details.checked = !details.checked; details.onchange(); },
     prompt(info, game) {
       if (details.checked) return info.text;
       if (info.type === 'door') {

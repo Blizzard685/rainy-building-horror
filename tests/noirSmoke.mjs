@@ -56,6 +56,7 @@ try {
     const charged = count();
     g.batterySeconds = g.spareBatteries = 0;
     r.gameStep(0.7);
+    if (document.querySelector('#darkBanner').getClientRects().length) throw Error('Duplicate power notice');
     r.lookAt(0, 3, 4.7);
     const advance = n => { for (let i = 0; i < n; i++) r.ctx.anomaly.update(0.05); };
     advance(75);
@@ -76,6 +77,27 @@ try {
     return { charged, watched, away, paused, resumed, cleared: count(), unlit };
   });
   assert.deepEqual(trace, { charged: 0, watched: 0, away: 1, paused: 1, resumed: 2, cleared: 0, unlit: true });
+  const painting = await page.evaluate(() => {
+    const r = window.__rain;
+    r.game.spareBatteries = 0;
+    r.gameStep(0.7);
+    r.clearLightning();
+    const frame = r.anomaly.force('dualImage', 0);
+    const p = frame.group.position;
+    const fx = Math.sin(frame.group.rotation.y), fz = Math.cos(frame.group.rotation.y);
+    r.teleport(p.x + fx * 1.8, frame.mount.floorY, p.z + fz * 1.8);
+    r.lookAt(p.x, p.y, p.z);
+    for (let i = 0; i < 10; i++) r.anomaly.update(0.1);
+    const first = frame.currentSkin;
+    r.lookAt(p.x + fx * 4, p.y, p.z + fz * 4);
+    r.anomaly.update(0.1);
+    const second = frame.currentSkin;
+    r.lookAt(p.x, p.y, p.z);
+    r.ctx.atmosphere.flash = 0.55;
+    r.anomaly.update(0.1);
+    return [first, second, frame.switchedCount];
+  });
+  assert.deepEqual(painting, ['normal', 'horror', 1]);
   assert.deepEqual(errors, []);
   assert.deepEqual(remote, []);
   console.log('Menu, HUD, 51 credits, 11 clue links and offline load passed', trace);
