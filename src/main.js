@@ -373,6 +373,8 @@ sensSlider.addEventListener('input', () => { sensitivity = parseFloat(sensSlider
 
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvas;
+  // Reading releases the cursor deliberately. closeModals requests it back.
+  if (game.modalOpen === 'journal' || game.modalOpen === 'note') return;
   if (!pointerLocked && state === 'playing' && !params.has('test')) {
     state = 'menu';
     overlay.style.display = 'flex';

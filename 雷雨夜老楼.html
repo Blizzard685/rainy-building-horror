@@ -53967,6 +53967,7 @@ uniform float uTime;`
       });
       document.addEventListener("pointerlockchange", () => {
         pointerLocked = document.pointerLockElement === canvas;
+        if (game.modalOpen === "journal" || game.modalOpen === "note") return;
         if (!pointerLocked && state === "playing" && !params.has("test")) {
           state = "menu";
           overlay.style.display = "flex";
