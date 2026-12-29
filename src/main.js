@@ -19,6 +19,7 @@ import { buildApartmentsRound3 } from './apartments3.js';
 import { initGameplay } from './gameplay.js';
 import { buildHideCabinets } from './hideCabinets.js';
 import { buildBackrooms } from './backrooms.js';
+import { createSurvey } from './survey.js';
 import { createNavGraph } from './entityNav.js';
 import { createWhispers } from './whispers.js';
 import { createAnomalySystem } from './anomaly.js';
@@ -197,6 +198,7 @@ ctx.atmosphere = atmosphere;
 ctx.isBlockedLOS = isBlockedLOS;
 const game = initGameplay(ctx, player, {
   seed: gameSeed,
+  onCloseSurvey: () => survey.close(),
   onResumeGame: () => { if (!params.has('test') && state === 'playing') requestLock(); }
 });
 
@@ -212,6 +214,7 @@ createEntitySystem(ctx);
 createDetector(ctx);
 createWhispers(ctx);
 createAnomalySystem(ctx);
+const survey = createSurvey(ctx);
 
 window.__game = game;
 window.__gameHooks = ctx.hooks;
@@ -374,7 +377,7 @@ sensSlider.addEventListener('input', () => { sensitivity = parseFloat(sensSlider
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvas;
   // Reading releases the cursor deliberately. closeModals requests it back.
-  if (game.modalOpen === 'journal' || game.modalOpen === 'note') return;
+  if (game.modalOpen === 'journal' || game.modalOpen === 'note' || game.modalOpen === 'survey') return;
   if (!pointerLocked && state === 'playing' && !params.has('test')) {
     state = 'menu';
     overlay.style.display = 'flex';
@@ -399,6 +402,21 @@ canvas.addEventListener('mousedown', (e) => {
 window.addEventListener('mouseup', () => { dragging = false; });
 
 window.addEventListener('keydown', (e) => {
+  if (game.modalOpen === 'survey') {
+    if (e.code === 'Tab') {
+      const controls = document.querySelectorAll('#surveyModal button, #surveyModal input');
+      const first = controls[0], last = controls[controls.length - 1];
+      if (document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    }
+    if (['Escape', 'KeyB'].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) game.closeModals();
+    }
+    return;
+  }
   if (game.modalOpen) {
     if (!e.repeat && ['Escape', 'Tab', 'KeyE', 'Space', 'Enter'].includes(e.code)) {
       e.preventDefault();
@@ -416,6 +434,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Tab' && state === 'playing') {
     e.preventDefault();
     if (!e.repeat) game.toggleJournal();
+    return;
+  }
+  if (e.code === 'KeyB' && state === 'playing') {
+    if (!e.repeat) survey.open(resolveEnvironment(player.pos));
     return;
   }
   if (e.code === 'KeyM') {
@@ -636,7 +658,7 @@ function resolveEnvironment(pos) {
   // Balcony lookup
   for (const b of (ctx.balconies || [])) {
     if (x >= b.minX && x <= b.maxX && z >= 5.85 && z <= b.maxZ + 0.05 && Math.abs(y - b.y) < 2.2) {
-      return { label: (b.k + 1) + 'F 阳台（露天雨台）', indoor: 0.12, audioZone: 'exterior', stairwell: false };
+      return { label: (b.k + 1) + 'F 阳台（露天雨台）', indoor: 0.12, audioZone: 'exterior', stairwell: false, balcony: b };
     }
   }
 
@@ -685,7 +707,7 @@ function resolveEnvironment(pos) {
     }
     if (best) {
       if (!game.visitedApts.has(best.aptIndex)) game.visitedApts.add(best.aptIndex);
-      return { label: best.num + ' 室 · ' + best.name, indoor: 0.9, audioZone: 'apt', stairwell: false };
+      return { label: best.num + ' 室 · ' + best.name, indoor: 0.9, audioZone: 'apt', stairwell: false, room: best };
     }
     const aptIdx = Math.max(0, Math.min(5, Math.round(y / 3))) * 2 + (x < 0 ? 0 : 1);
     return { label: APT_LABELS[aptIdx] + ' 室 · 室内', indoor: 0.88, audioZone: 'apt', stairwell: false };
@@ -800,6 +822,7 @@ function stepLogic(dt, countRealInput = true, skipPrompt = false) {
   }
 
   const envInfo = resolveEnvironment(player.pos);
+  if (state === 'playing') survey.record(envInfo);
   atmosphere.update(dt, envInfo.indoor, envInfo.audioZone);
   ctx.audio.update(dt, camera, envInfo.indoor, envInfo.audioZone, player.pos);
 
