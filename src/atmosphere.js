@@ -128,8 +128,8 @@ export class AtmosphereDirector {
     this.boltTimer = 0;
     this.audioOn = false;
 
-    // STRICT 3-source lighting: NO ambient, NO hemisphere, NO moon fill, NO environment map.
-    this.baseFogColor = new THREE.Color(0x03060b);
+    // Fog only affects transmittance, it does not add any scene lights.
+    this.baseFogColor = new THREE.Color(0x192432);
     this.flashFogColor = new THREE.Color(0x233550);
     scene.fog = new THREE.FogExp2(this.baseFogColor.getHex(), 0.013);
     scene.background = this.baseFogColor;
@@ -287,14 +287,15 @@ export class AtmosphereDirector {
   }
 
   _buildRain() {
-    const count = 24000;
-    const W = 48, H = 30, D = 48;
+    const count = 34000;
+    const H = 30;
     const pos = new Float32Array(count * 2 * 3);
     const seedArr = new Float32Array(count * 2);
     const endArr = new Float32Array(count * 2);
     for (let i = 0; i < count; i++) {
-      const x = Math.random() * W, y = Math.random() * H, z = Math.random() * D;
       const s = Math.random();
+      const span = s < .78 ? 22 : 48;
+      const x = Math.random() * span, y = Math.random() * H, z = Math.random() * span;
       for (let v = 0; v < 2; v++) {
         const idx = i * 2 + v;
         pos[idx * 3] = x; pos[idx * 3 + 1] = y; pos[idx * 3 + 2] = z;
@@ -307,10 +308,6 @@ export class AtmosphereDirector {
     geo.setAttribute('aSeed', new THREE.BufferAttribute(seedArr, 1));
     geo.setAttribute('aEnd', new THREE.BufferAttribute(endArr, 1));
 
-    // Street light positions for warm rain illumination
-    const sl = (this.ctx.streetLightCones || []).map(c => new THREE.Vector4(c.lampX, c.lampY, c.lampZ, 5.2));
-    while (sl.length < 6) sl.push(new THREE.Vector4(0, -100, 0, 1));
-
     this.rainMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: {
@@ -320,6 +317,8 @@ export class AtmosphereDirector {
         uWind: { value: new THREE.Vector2(1.4, 0.6) },
         uFlashPos: { value: new THREE.Vector3() },
         uFlashDir: { value: new THREE.Vector3(0, 0, -1) },
+        uPorch: { value: new THREE.Vector4(0, 0, 0, 0) },
+        uPorchColor: { value: new THREE.Color() },
         uFlashOn: { value: 0 }
       },
       vertexShader: /* glsl */`
@@ -332,9 +331,13 @@ export class AtmosphereDirector {
         uniform vec3 uFlashPos;
         uniform vec3 uFlashDir;
         uniform float uFlashOn;
+        uniform vec4 uPorch;
+        uniform vec3 uPorchColor;
         varying vec3 vCol;
         void main() {
-          float W = 48.0, H = 30.0, D = 48.0;
+          // Pack most of the streaks near the camera, retaining a distant layer.
+          float W = aSeed < .78 ? 22. : 48.;
+          float H = 30., D = W;
           float speed = 12.0 + aSeed * 4.5;
           vec3 base = position;
           // wrap volume around camera horizontally; vertical wraps around camera-ish world band
@@ -346,7 +349,9 @@ export class AtmosphereDirector {
           float zW = uCamPos.z + mod(base.z - uCamPos.z + D * 0.5, D) - D * 0.5;
 
           vec3 head = vec3(xW, yWorld, zW);
-          vec3 p = head + vec3(uWind.x * 0.028, 0.62, uWind.y * 0.028) * aEnd;
+          // Both endpoints must pass the same shelter test. Clipping just one
+          // endpoint used to send a long false streak across the frame.
+          vec3 p = head;
 
           // shelter tests: main building interior & roof penthouse & canopy & stacked balconies
           bool hide = false;
@@ -361,16 +366,21 @@ export class AtmosphereDirector {
             return;
           }
 
+          float streak = mix(.14, .46, aSeed);
+          p += vec3(uWind.x * .063, 1., uWind.y * .063) * streak * aEnd;
           float dist = length(p - uCamPos);
           float distFade = exp(-dist * 0.065) * smoothstep(0.4, 1.4, dist);
-          // Rain is ONLY lit by lightning flashes and the player's flashlight cone (strict 3-source rule!)
-          vec3 col = vec3(0.38, 0.48, 0.68) * uLightning * 1.35;
+          // Rain shares the existing night ambient, flash and torch.
+          vec3 col = vec3(.52,.62,.74) * (uLightning * .57 + .079);
+          // Only reflect the active sound lamp immediately under the canopy.
+          float lampDist = distance(p, uPorch.xyz);
+          col += uPorchColor * uPorch.w * (1. - smoothstep(1., 4.8, lampDist)) * .23;
           if (uFlashOn > 0.01) {
             vec3 toP = p - uFlashPos;
             float fd = length(toP);
             float align = dot(toP / max(fd, 0.001), normalize(uFlashDir));
             float cone = smoothstep(0.76, 0.9, align) * exp(-fd * 0.09);
-            col += vec3(1.0, 0.95, 0.82) * cone * 0.95 * uFlashOn;
+            col += vec3(1.0, 0.95, 0.82) * cone * 0.46 * uFlashOn;
           }
           // indoors rain drops slightly dimmer except lightning
           vCol = col * distFade * 0.34 * (1.0 - aEnd * 0.75);
@@ -711,6 +721,11 @@ export class AtmosphereDirector {
     this._assignLights(dt);
 
     // Rain shader update
+    const porch = ctx.porchLamp;
+    if (porch) {
+      this.rainMat.uniforms.uPorch.value.set(porch.pos.x, porch.pos.y, porch.pos.z, porch.level);
+      this.rainMat.uniforms.uPorchColor.value.set(porch.finaleRed ? 0xff4020 : porch.color);
+    }
     this.rainMat.uniforms.uTime.value = t;
     this.rainMat.uniforms.uCamPos.value.copy(this.camera.position);
     this.rainMat.uniforms.uLightning.value = env;

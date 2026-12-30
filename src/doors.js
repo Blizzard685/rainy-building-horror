@@ -52,7 +52,20 @@ export function createDoor(ctx, opts) {
   if (peephole) hwGeos.push(mkCylZ(0.013, thick + 0.02, leafW * 0.5, 1.52, 0, 10));
   if (!isGate) hwGeos.push(mkBox(leafW - 0.08, 0.16, thick + 0.006, leafW / 2, 0.12, 0));
   if (unitGate) {
-    for (let k = 0; k < 5; k++) hwGeos.push(mkBox(leafW - 0.12, 0.025, thick + 0.03, leafW / 2, 0.45 + k * 0.32, 0));
+    // Grilles over two smoky panels on a single hinged steel leaf. All
+    // decorative parts ride with the original door mesh and its hit volume.
+    const panelW = leafW * .5 - .105;
+    for (const x of [leafW * .25, leafW * .75]) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(panelW, .83, thick + .009), ctx.materials.ironDark);
+      panel.position.set(x, 1.61, 0);
+      panel.receiveShadow = true;
+      group.add(panel);
+      for (const y of [.17, 1.16, 1.72, 2.05]) hwGeos.push(mkBox(panelW + .05, .024, thick + .043, x, y, 0));
+      for (let k = -3; k <= 3; k++) {
+        hwGeos.push(mkBox(Math.abs(k) === 3 ? .034 : .015, .9, thick + .042, x + panelW * k / 6, 1.61, 0));
+      }
+    }
+    hwGeos.push(mkBox(.032, height - .04, thick + .024, leafW * .5, height * .5, 0));
   }
   for (const g of hwGeos) {
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
@@ -60,7 +73,7 @@ export function createDoor(ctx, opts) {
   }
   const mergedHw = mergeGeometries(hwGeos, false);
   for (const g of hwGeos) g.dispose();
-  const metalMesh = new THREE.Mesh(mergedHw, ctx.materials.ironDark);
+  const metalMesh = new THREE.Mesh(mergedHw, unitGate ? ctx.materials.pipeGalv : ctx.materials.ironDark);
   metalMesh.castShadow = false;
   metalMesh.receiveShadow = true;
   group.add(metalMesh);

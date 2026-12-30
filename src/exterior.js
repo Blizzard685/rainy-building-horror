@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { addWallDecal, addWallLining } from './builder.js';
 import { addWallPlate, addBicycle, addACUnit, addStool } from './props.js';
+import { makeRng } from './constants3.js';
 import { rr, ri, pick, rand } from './textures.js';
 
 export function buildExteriorEnvironment(ctx) {
@@ -19,7 +20,7 @@ function buildGroundAndPuddles(ctx) {
   // Procedural wet asphalt canvas (albedo + roughness + bump)
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
   const x = c.getContext('2d');
-  x.fillStyle = '#25292c'; x.fillRect(0, 0, 1024, 1024);
+  x.fillStyle = '#41403b'; x.fillRect(0, 0, 1024, 1024);
   for (let i = 0; i < 240; i++) {
     const gx = rand() * 1024, gy = rand() * 1024, r = rr(20, 130);
     const g = x.createRadialGradient(gx, gy, 0, gx, gy, r);
@@ -120,7 +121,9 @@ function buildGroundAndPuddles(ctx) {
           float r = length(d);
           float phase = fract(t * (0.85 + h * 0.5) + h * 13.0);
           float radius = phase * 0.48;
-          float ring = exp(-pow((r - radius) * 22.0, 2.0)) * (1.0 - phase) * sin((r - radius) * 65.0);
+          // pow(negative, 2.0) is undefined in GLSL. Fade before cell edges.
+          float offset = (r - radius * .52) * 39.;
+          float ring = exp(-offset * offset) * (1. - phase) * sin(offset * 2.8);
           total += (d / max(r, 0.001)) * ring * 0.55;
         }
         return total;
@@ -130,22 +133,25 @@ function buildGroundAndPuddles(ctx) {
         vec2 p = vWorld.xz;
         float n = fbm(p * 0.42);
         // Concentrate puddles along low drainage & courtyard front, general pools elsewhere
-        float mask = smoothstep(0.49, 0.59, n);
+        float grit = noise(p * 32.) * .08 + noise(p * 7.2) * .09;
+        float path = 1. - smoothstep(.8, 2.4, abs(p.x));
+        float mask = smoothstep(.445, .645, n + grit + .095 * path);
         if (mask < 0.01) discard;
 
         vec2 rip = ripple(p, uTime);
         vec4 uvp = vUv;
-        uvp.xy += rip * 0.018 * uvp.w;
+        vec2 warp = vec2(grit - .085, (noise(p * 14.2) - .5) * .31);
+        uvp.xy += (rip * .026 + warp * .048) * uvp.w;
         vec3 refl = texture2DProj(tDiffuse, uvp).rgb;
 
         vec3 viewDir = normalize(cameraPosition - vWorld);
         float fres = pow(1.0 - clamp(viewDir.y, 0.0, 1.0), 2.2);
-        float strength = mix(0.62, 0.96, fres);
+        float strength = mix(.21, .89, fres);
 
-        vec3 deepWater = vec3(0.018, 0.026, 0.032) + refl * 0.12;
+        vec3 deepWater = vec3(.004,.005,.006) * (.52 + 5. * grit);
         vec3 col = mix(deepWater, refl * vec3(0.88, 0.94, 1.0), strength);
         // subtle ripple highlight glints
-        col += vec3(0.16, 0.2, 0.24) * length(rip) * (0.35 + uLightning * 1.5);
+        col += (refl * .52 + vec3(.007,.009,.013) * (1. + uLightning * 5.)) * length(rip);
 
         gl_FragColor = vec4(col, mask * 0.95);
         #include <tonemapping_fragment>
@@ -192,27 +198,29 @@ function buildEntranceCanopyAndSteps(ctx) {
   B.addTube('rust', [1.36, -0.1, 6.25], [1.36, 0.85, 6.2], 0.02, 6);
   B.addTube('rust', [1.36, -0.35, 7.5], [1.36, 0.35, 7.55], 0.02, 6);
 
-  // Concrete rain canopy (门头雨棚) at y = 2.55 spanning Z 6.15..8.25, X in [-2.0, 2.0]
-  B.addBox('concrete', 0, 2.56, 7.2, 4.0, 0.14, 2.1, { uvScale: 0.5 });
-  B.addBox('concrete', 0, 2.45, 8.2, 4.05, 0.22, 0.12); // front fascia lip
+  // The structural canopy and collider are built together in apartments3.
+  // Attach the trim and fixtures to that slab, not a second floating roof.
+  B.addBox('concreteWet', 0, 2.91, 8.37, 5.21, .27, .12);
+  B.addTube('ironDark', [0, 2.4, 7.15], [0, 2.9, 7.15], .009, 6);
+  B.addCyl('porcelain', 0, 2.88, 7.15, .065, .052, .04, 10);
   // Diagonal rusty steel brackets holding canopy
   for (const bx of [-1.65, 1.65]) {
-    B.addTube('rust', [bx, 1.85, 6.16], [bx, 2.49, 8.05], 0.026, 8);
-    B.addBox('rust', bx, 2.49, 7.15, 0.05, 0.04, 1.9);
+    B.addTube('rust', [bx, 1.85, 6.16], [bx, 2.88, 8.13], 0.026, 8);
+    B.addBox('rust', bx, 2.88, 7.15, 0.05, 0.04, 1.9);
   }
   // Water stain & peeling paint under canopy on facade above door
   addWallDecal(B, ctx.decalMats.stain, { axis: 'z', coord: 6.15, dir: 1 }, -1.2, 2.65, 1.4, 0.5);
 
   // Caged sound-activated lamp under entrance canopy
-  ctx.addLamp({
-    pos: [0, 2.34, 7.15], color: 0xffb24c, intensity: 1.7, distance: 11,
+  ctx.porchLamp = ctx.addLamp({
+    pos: [0, 2.34, 7.15], color: 0xffbf84, intensity: 1.12, distance: 11,
     kind: 'sound', zone: 'exterior', bulb: true, cage: true, noCeilingCord: true
   });
 
   // Dripping line along canopy front lip (water curtain dripping off metal/concrete edge into puddle!)
   for (let i = 0; i < 9; i++) {
     const dx = -1.85 + i * 0.46;
-    ctx.dripSources.push({ pos: [dx, 2.4, 8.24], rate: rr(2.5, 5.5), splashY: -0.44, type: 'canopy' });
+    ctx.dripSources.push({ pos: [dx, 2.77, 8.42], rate: rr(2.5, 5.5), splashY: -0.44, type: 'canopy' });
   }
   ctx.puddlePatchFn && ctx.puddlePatchFn(0, -0.438, 8.3, 3.4, 1.5, 5.1);
 
@@ -229,7 +237,7 @@ function buildEntranceCanopyAndSteps(ctx) {
     sx.fillRect(rand() * 512, rand() * 96, rr(2, 18), rr(1, 6));
   }
   const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
-  addWallPlate(ctx, st, 'x', 8.26, 1, 0, 2.45, 1.65, 0.31, { offset: 0.01 });
+  addWallPlate(ctx, st, 'x', 8.43, 1, 0, 2.91, 1.65, 0.31, { offset: 0.01 });
 }
 
 function buildCourtyardDetails(ctx) {
@@ -260,7 +268,7 @@ function buildCourtyardDetails(ctx) {
     addStreetLamp(ctx, lampPositions[i].x, lampPositions[i].z, lampPositions[i].armAngle, i === 1 ? 'flicker' : 'street');
   }
 
-  // Wet bare / sparsely-leaved courtyard trees (梧桐/老槐树) with tree pits
+  // Rain-soaked courtyard trees (梧桐/老槐树) with tree pits
   const treeSpecs = [[-14.5, 10.5, 1.0], [14.2, 12.2, 1.15], [-18.5, 20.5, 0.9], [17.5, 21.5, 1.05], [-16.5, -14.5, 1.1], [16.0, -12.0, 0.95]];
   for (const [tx, tz, sc] of treeSpecs) addWetTree(ctx, tx, tz, sc);
 
@@ -297,7 +305,8 @@ function buildCourtyardDetails(ctx) {
     const north = i % 2 !== 0;
     const zFace = north ? -10.68 : 6.19;
     let x0 = rr(-24, 23);
-    if (north && Math.abs(x0) < 3.5) x0 = x0 < 0 ? -4.5 : 4.5;
+    // Keep loose wiring off the unit entrance and the recessed stairwell.
+    if (Math.abs(x0) < 6.5) x0 += x0 < 0 ? -6.5 : 6.5;
     const dirX = x0 < 0 ? 1 : -1; // stay on same wing away from core
     const x1 = x0 + dirX * rr(1.5, 4.0);
     const y0 = rr(1.5, 16.5), y1 = y0 + rr(-1.8, 1.8);
@@ -377,6 +386,8 @@ function addWetTree(ctx, x, z, s) {
   B.addBox('curb', x + 1.05, -0.36, z, 0.14, 0.18, 2.0);
   B.addBox('plasticBlack', x, -0.44, z, 1.96, 0.02, 1.96);
 
+  const foliage = makeRng(Math.round(317 * x + z * 53));
+  const blades = [];
   function branch(p0, dir, len, r0, depth) {
     const p1 = [p0[0] + dir[0] * len, p0[1] + dir[1] * len, p0[2] + dir[2] * len];
     const v1 = new THREE.Vector3(...p0), v2 = new THREE.Vector3(...p1);
@@ -390,6 +401,19 @@ function addWetTree(ctx, x, z, s) {
     B.addGeometry('bark', g);
 
     if (depth >= 3) {
+      // Tapered, drooping leaf sprays. Keep one shared geometry per tree and
+      // use a private random stream so courtyard prop placement stays stable.
+      for (let i = 0; i < 150; i++) {
+        const a = foliage.range(0, Math.PI * 2);
+        const u = Math.cos(a), v = Math.sin(a);
+        const r = foliage.range(.08, 1.12) * s;
+        const px = p1[0] + r * u, pz = p1[2] + r * v;
+        const py = p1[1] + foliage.range(-.46,.6) - r * r * .33;
+        const w = foliage.range(.045, .10), h = foliage.range(.04, .21);
+        blades.push(px - u*w, py, pz - v*w, px - v*w, py + .02, pz + u*w,
+          px + u*w*2., py - h, pz + v*w*2., px + v*w, py - .02, pz - u*w,
+          px - u*w, py, pz - v*w, px + u*w*2., py - h, pz + v*w*2.);
+      }
       // sparse wet leaves clinging to twigs
       for (let l = 0; l < 4; l++) {
         B.addBox('leaf', p1[0] + rr(-0.4, 0.4), p1[1] + rr(-0.3, 0.2), p1[2] + rr(-0.4, 0.4), rr(0.12, 0.24), 0.01, rr(0.06, 0.14), { ry: rand() * 3, rx: rr(-0.6, 0.6) });
@@ -406,6 +430,11 @@ function addWetTree(ctx, x, z, s) {
     }
   }
   branch([x, -0.45, z], [rr(-0.06, 0.06), 1, rr(-0.06, 0.06)], 2.6 * s, 0.23 * s, 0);
+  const crown = new THREE.BufferGeometry();
+  crown.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3));
+  crown.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(blades.length / 3 * 2), 2));
+  crown.computeVertexNormals();
+  B.addGeometry('leaf', crown);
   W.addCollider(x - 0.24 * s, x + 0.24 * s, -0.45, 3.5, z - 0.24 * s, z + 0.24 * s, 'tree');
 }
 
@@ -741,8 +770,8 @@ export function buildSky(ctx) {
         vec3 d = normalize(vDir);
         float h = max(d.y, 0.0);
         // Near-black starless storm sky between lightning flashes (sky does not illuminate scene: ambient/hemi removed)
-        vec3 horizon = vec3(0.004, 0.006, 0.011);
-        vec3 zenith = vec3(0.001, 0.0018, 0.0035);
+        vec3 horizon = vec3(.024,.038,.056);
+        vec3 zenith = vec3(.012,.023,.038);
         vec3 col = mix(horizon, zenith, pow(h, 0.55));
 
         // rolling low clouds projected onto plane
@@ -751,8 +780,8 @@ export function buildSky(ctx) {
         float n = fbm(uv);
         float n2 = fbm(uv * 2.3 - vec2(uTime * 0.025, 0.0));
         float cloud = smoothstep(0.28, 0.78, n * 0.75 + n2 * 0.35);
-        vec3 cloudDark = vec3(0.003, 0.005, 0.009);
-        vec3 cloudLit = vec3(0.008, 0.011, 0.017);
+        vec3 cloudDark = vec3(.009,.015,.022);
+        vec3 cloudLit = vec3(.052,.077,.106);
         vec3 cCol = mix(cloudLit, cloudDark, cloud);
         col = mix(col, cCol, smoothstep(0.0, 0.25, h) * 0.9);
 

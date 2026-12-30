@@ -83,8 +83,10 @@
 | 文件 | 用途 | 来源与作者 | 许可 |
 | --- | --- | --- | --- |
 | `src/art/courtyard.webp` | 1672 × 941 雨夜院落主菜单背景，画面中的灯只属于静态封面 | OpenAI Codex 使用 ImageGen 为本项目原创生成 | 项目自有原创素材 |
-| `src/art/lime.webp` | 1254 × 1254 旧灰泥，叠加在墙面、墙裙、台阶和混凝土原有材质上 | OpenAI Codex 使用 ImageGen 为本项目原创生成 | 项目自有原创素材 |
+| `src/art/lime.webp` | 1254 × 1254 旧灰泥，为楼内外墙面、台阶、木器、织物和旧漆提供表面变化 | OpenAI Codex 使用 ImageGen 为本项目原创生成 | 项目自有原创素材 |
 
 两张图由原始 PNG 等尺寸编码为 WebP。仓库中的 WebP 是构建输入，`scripts/prepare_assets.py` 的 `check_front_art()` 校验文件，`src/noir.js` 登记来源，`build.mjs` 用 esbuild 的 dataurl 加载器内联。无需额外下载资源。
 
 足印遮罩由 `src/landingTrace.js` 运行时用 Canvas 原创绘制。足音复用已登记的 CC0 录音 `step_wood_single`，没有新增音频。
+
+雨夜实景的瓷砖、雨渍、粗糙度变化与接触阴影由 `src/wetNight.js` 计算。铁门格栅、树叶和明线管由几何代码建模，雨丝和水面复用原有渲染流程。以上均为本项目原创程序效果（OpenAI Codex），复用已登记纹理，无新增媒体文件。

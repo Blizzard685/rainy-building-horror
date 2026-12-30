@@ -28,7 +28,8 @@ import { createKeyRelocation } from './keyRelocation.js';
 import { createDetector } from './detector.js';
 import { createFinale } from './finale.js';
 import { AUDIO_CREDITS } from './generated/audioClips.js';
-import { IMAGE_CREDITS, setupFront, weatherSurfaces } from './noir.js';
+import { IMAGE_CREDITS, setupFront } from './noir.js';
+import { weatherSurfaces, contactShade } from './wetNight.js';
 
 // Error collection for diagnostics
 const errors = [];
@@ -46,10 +47,6 @@ const subtitleEl = document.getElementById('subtitle');
 const zoneEl = document.getElementById('zoneLabel');
 const front = setupFront(overlay, startBtn);
 const vignetteFallback = document.getElementById('cssVignette');
-const lensCanvas = document.getElementById('lens');
-const lensCtx = lensCanvas.getContext('2d');
-lensCanvas.width = 640; lensCanvas.height = 360;
-
 const modeBadge = document.getElementById('modeBadge');
 
 // ---------------- Renderer & Scene ----------------
@@ -223,13 +220,20 @@ window.__gameHooks = ctx.hooks;
 
 // ---------------- Postprocessing (Bloom + Filmic grain/vignette) ----------------
 const composer = new EffectComposer(renderer);
+// RenderPass writes into the current read buffer, which swaps every frame.
+for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+  target.depthTexture = new THREE.DepthTexture(target.width, target.height);
+}
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 
 // NaN/Inf/negative scrub barrier IMMEDIATELY BEFORE UnrealBloomPass.
 // A single NaN or Inf pixel in HDR buffer otherwise gets spread by bloom blur into huge pure-black rectangles.
 const ScrubShader = {
-  uniforms: { tDiffuse: { value: null } },
+  uniforms: {
+    tDiffuse: { value: null }, sceneDepth: { value: null },
+    inverseProjection: { value: null }, samplesAO: { value: 12 }
+  },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
@@ -237,13 +241,19 @@ const ScrubShader = {
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse;
     varying vec2 vUv;
+    ${contactShade}
     float cleanC(float v) {
       if (!(v >= 0.0)) return 0.0; // catches NaN and negative values
       return min(v, 60.0);          // catches Infinity and extreme HDR spikes
     }
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
-      gl_FragColor = vec4(cleanC(c.r), cleanC(c.g), cleanC(c.b), 1.0);
+      vec3 hdr = vec3(cleanC(c.r), cleanC(c.g), cleanC(c.b));
+      float luma = dot(hdr, vec3(.2126,.7152,.0722));
+      // Gently open the toe of ACES without lifting zero or clipping the torch.
+      float shadow = 1. - smoothstep(.012, .19, luma);
+      hdr *= 1. + shadow * .62;
+      gl_FragColor = vec4(hdr * visibility(vUv), 1.);
     }
   `
 };
@@ -275,12 +285,24 @@ const FilmShader = {
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
+      // Reduce single-pixel stair steps on window bars and overhead cables.
+      // Leave low-contrast wall texture and the separate HTML HUD untouched.
+      vec2 px = 1. / uRes;
+      vec3 avg = .25 * (texture2D(tDiffuse, vUv + vec2(px.x,0.)).rgb
+                      + texture2D(tDiffuse, vUv - vec2(px.x,0.)).rgb
+                      + texture2D(tDiffuse, vUv + vec2(0.,px.y)).rgb
+                      + texture2D(tDiffuse, vUv - vec2(0.,px.y)).rgb);
+      c = mix(c, avg, .40 * smoothstep(.022,.11,length(avg - c)));
       vec2 uv = vUv - 0.5;
       float vig = 1.0 - dot(uv, uv) * uVig;
       c *= clamp(vig, 0.42, 1.0);
       float lum = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(c, vec3(lum) * vec3(0.88, 0.97, 1.1), 0.09);
-      float g = (hash(vUv * uRes + fract(uTime * 13.37) * 100.0) - 0.5) * 0.032;
+      // Cool overcast shadows, retain amber bulbs and red emergency light.
+      float warm = smoothstep(.035,.32,c.r - c.b);
+      c = mix(c, vec3(lum), mix(.32, .11, warm));
+      c *= mix(vec3(.975,1.01,1.012),vec3(1.,.995,.962),warm);
+      c = mix(c, sqrt(max(c,vec3(0.))) * .56, .19 * (1. - smoothstep(.08,.34,lum)));
+      float g = (hash(vUv * uRes + fract(uTime * 13.37) * 100.0) - 0.5) * 0.019;
       c += g * (0.35 + 0.65 * (1.0 - lum));
       if (!(c.r >= 0.0)) c.r = 0.0;
       if (!(c.g >= 0.0)) c.g = 0.0;
@@ -310,7 +332,7 @@ function applyQuality(q) {
     atmosphere.enableSpotShadows = true;
   } else {
     renderer.setPixelRatio(0.9);
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.45;
     bloomPass.enabled = false;
     atmosphere.enableSpotShadows = false;
   }
@@ -323,6 +345,7 @@ function onResize() {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
+  composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(w, h);
   filmPass.uniforms.uRes.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
 }
@@ -748,28 +771,6 @@ function updateAmbientEvents(dt, envInfo) {
   }
 }
 
-// ---------------- Lens droplets overlay ----------------
-const dropsLens = Array.from({ length: 24 }, () => ({
-  x: Math.random() * 640, y: Math.random() * 360, r: 2 + Math.random() * 5, vy: 2 + Math.random() * 8
-}));
-let lensAlpha = 0;
-function updateLensDrops(dt, indoor) {
-  const target = indoor > 0.4 ? 0 : 0.28 * (1 - indoor / 0.4);
-  lensAlpha += (target - lensAlpha) * Math.min(1, dt * 2);
-  lensCtx.clearRect(0, 0, 640, 360);
-  if (lensAlpha < 0.01) return;
-  for (const d of dropsLens) {
-    d.y += d.vy * dt;
-    if (d.y > 365) { d.y = -5; d.x = Math.random() * 640; }
-    const g = lensCtx.createRadialGradient(d.x - d.r * 0.3, d.y - d.r * 0.3, 0, d.x, d.y, d.r);
-    g.addColorStop(0, `rgba(190,210,230,${lensAlpha * 1.4})`);
-    g.addColorStop(0.7, `rgba(60,80,100,${lensAlpha * 0.7})`);
-    g.addColorStop(1, `rgba(200,220,240,${lensAlpha * 1.2})`);
-    lensCtx.fillStyle = g;
-    lensCtx.beginPath(); lensCtx.arc(d.x, d.y, d.r, 0, Math.PI * 2); lensCtx.fill();
-  }
-}
-
 // ---------------- Frame Update ----------------
 let simTime = 0;
 let clockAcc = 0;
@@ -846,7 +847,6 @@ function stepLogic(dt, countRealInput = true, skipPrompt = false) {
   }
 
   updateAmbientEvents(dt, envInfo);
-  updateLensDrops(dt, envInfo.indoor);
 
   // Subtitle fade
   if (subtitleTimer > 0) {
@@ -865,7 +865,12 @@ function renderFrame(dt) {
   filmPass.uniforms.uTime.value = simTime;
   renderer.info.autoReset = false;
   renderer.info.reset();
-  if (bloomPass.enabled) composer.render(dt);
+  if (bloomPass.enabled) {
+    scrubPass.uniforms.sceneDepth.value = composer.readBuffer.depthTexture;
+    scrubPass.uniforms.inverseProjection.value = camera.projectionMatrixInverse;
+    scrubPass.uniforms.samplesAO.value = quality === 'high' ? 12 : 6;
+    composer.render(dt);
+  }
   else renderer.render(scene, camera);
 }
 

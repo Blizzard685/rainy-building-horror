@@ -739,7 +739,9 @@ function buildOuterShell(ctx) {
       for (const u of sWinU) {
         buildWindowAssembly(ctx, {
           axis: 'x', fixed: SOUTH_FACADE_Z, thick: 0.3, c: PX(u), w: 1.5, yBottom: y0 + 0.85, h: 1.45, insideDir: -1,
-          frosted: false, curtains: true, curtainMat: u < 10 ? 'curtain' : 'curtainBlue', openFrac: 0.4, acBeside: (u > 20 && k % 2 === 1)
+          frosted: false, curtains: true, curtainMat: u < 10 ? 'curtain' : 'curtainBlue', openFrac: 0.32 + .06 * ((k + side + Math.round(u)) % 4),
+          acBeside: (u > 20 && k % 2 === 1) || (u === 3 && k > 0 && (k + side + 1) % 3 === 1),
+          laundry: u < 10 && (3 * k + Math.round(u) + side) % 5 === 2
         });
       }
 
@@ -1162,6 +1164,17 @@ function emitApartment(ctx, L, mgr) {
 
     // Interior sound lamp on ceiling (default OFF, clap to light!)
     const lampX = planUtoX(uCenterOf(r)), lampZ = zCenterOf(r);
+    // Surface-mounted conduit and porcelain junction box in older flats.
+    // Keep these flush to the ceiling, away from openings and interactables.
+    if (!r.isLoftHall && r.role !== 'bath') {
+      const cy = y0 + r.h - .013;
+      const endX = side > 0 ? cxa : cxb;
+      B.addTube('alu', [lampX, cy, lampZ], [endX, cy, lampZ], .011, 6);
+      B.addCyl('porcelain', lampX, cy - .017, lampZ, .066, .057, .06, 12);
+      for (let d = .36; d < Math.abs(endX - lampX) - .1; d += .86) {
+        B.addBox('ironGreen', lampX - side * d, cy, lampZ, .018, .032, .056);
+      }
+    }
     const lampY = (r.isLoftHall ? y0 + 5.1 : y0 + r.h - 0.14);
     ctx.addLamp({
       pos: [lampX, lampY, lampZ], color: 0xffb35c, intensity: 0.95, distance: 7.5, kind: 'sound',
