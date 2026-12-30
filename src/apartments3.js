@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildWall, addWallLining, addWallDecal } from './builder.js';
 import { buildWindowAssembly } from './openings.js';
 import { placeDoorOnWall } from './doors.js';
-import { Placer, addPuddlePatch } from './props.js';
+import { Placer, addPuddlePatch, addSofa, addTeaTable, addDiningSet, addClutterPile, addStool } from './props.js';
 import { poster, floorScatterSmall, wallSockets, heightChart } from './details.js';
 import {
   FLOOR_H, FLOORS, ROOF_Y, GABLE_X, NORTH_FACADE_Z, SOUTH_FACADE_Z, U_ORIGIN_X,
@@ -1102,7 +1102,7 @@ function emitApartment(ctx, L, mgr) {
     ];
     const ed = placeDoorOnWall(ctx, {
       id: `entry-${k}-${side}`, axis: 'z', fixed: side * 2.1, c: 1.1, w: 0.92, y: y0,
-      hingeSide: 'start', swingDir: side < 0 ? 'W' : 'E', openMag: 2.75, initialFrac: 0,
+      hingeSide: 'start', swingDir: side < 0 ? 'W' : 'E', openMag: 1.5, initialFrac: 0,
       matKey: doorMats[aptIndex % 3], locked: true, keyId: `key-apt-${aptIndex}`, aptIndex,
       label: `${num}室防盗门`, peephole: true, roomNumber: num,
       lockText: `［${num}室防盗门已上锁——需要 ${num} 室钥匙］`,
@@ -1123,7 +1123,7 @@ function emitApartment(ctx, L, mgr) {
       id: 'int3-' + aptIndex + '-' + dp.refIdx,
       axis: dp.axis, fixed: dp.fixed, c: dp.c, w: dp.w, y: y0,
       hingeSide: dp.axis === 'z' ? 'start' : 'end', swingDir: swing,
-      openMag: 2.85, initialFrac: 1.0, matKey: 'doorWood', locked: false, label: num + '室木门'
+      openMag: 1.46, initialFrac: 1.0, matKey: 'doorWood', locked: false, label: num + '室木门'
     });
     d.autoTimer = 0; d.autoClose = false;
     d.aptIndex = aptIndex;
@@ -1137,7 +1137,7 @@ function emitApartment(ctx, L, mgr) {
 
   // ---- Floors finish & ceilings per room (cutting floor around hatch hole if in this room) ----
   for (const r of L.rooms) {
-    if (r.isMezz) continue; // mezzanine floor already built above
+    if (r.isMezz || r.isSecret) continue; // mezzanine floor built above; secret chamber uses its own dedicated sound lamp
     const surf = r.role === 'kitchen' || r.role === 'bath' ? 'tile' : (r.role === 'bedroom' || r.role === 'loftMezz' ? 'wood' : 'terrazzo');
     const fMat = r.role === 'kitchen' ? 'tileKitchen' : (r.role === 'bath' ? 'bathFloor' : (r.role === 'bedroom' ? 'bedroomFloor' : houseFloorMat));
     let rects = [{ u0: r.u0, u1: r.u1, z0: r.z0, z1: r.z1 }];
@@ -1162,7 +1162,7 @@ function emitApartment(ctx, L, mgr) {
       B.addBox(cMat, (cxa + cxb) / 2, y0 + r.h + 0.018, (r.z0 + r.z1) / 2, cxb - cxa, 0.036, r.z1 - r.z0 + 0.06, { uvScale: 0.4 });
     }
 
-    // Interior sound lamp on ceiling (default OFF, clap to light!)
+    // Indoor persistent room lamp (stays on via wall switch; being left on accelerates sound-lamp aging)
     const lampX = planUtoX(uCenterOf(r)), lampZ = zCenterOf(r);
     // Surface-mounted conduit and porcelain junction box in older flats.
     // Keep these flush to the ceiling, away from openings and interactables.
@@ -1176,11 +1176,32 @@ function emitApartment(ctx, L, mgr) {
       }
     }
     const lampY = (r.isLoftHall ? y0 + 5.1 : y0 + r.h - 0.14);
-    ctx.addLamp({
-      pos: [lampX, lampY, lampZ], color: 0xffb35c, intensity: 0.95, distance: 7.5, kind: 'sound',
+    const rArea = (r.u1 - r.u0) * (r.z1 - r.z0);
+    const lamp = ctx.addLamp({
+      pos: [lampX, lampY, lampZ], color: 0xffc478, intensity: rArea > 75 ? 1.5 : 1.32, distance: r.isLoftHall ? 19 : (rArea > 75 ? 15.5 : 13.5), kind: 'room',
       zone: 'apt', shade: (r.role === 'living' || r.isLoftHall), pullCord: true,
-      hangLen: r.isLoftHall ? 0.35 : 0.08, noCeilingCord: true
+      hangLen: r.isLoftHall ? 0.35 : 0.08, noCeilingCord: true,
+      aptIndex, roomId: r.id, groupKey: `room-${aptIndex}-${r.id}`
     });
+    r._roomLamp = lamp;
+    // Very large rooms (>95 m2) get a second fixture on the same switch so light isn't one tiny bulb in a hall
+    if (rArea > 95 && !r.isLoftHall) {
+      const offU = Math.min(r.u1 - 1.6, uCenterOf(r) + 2.6), offU2 = Math.max(r.u0 + 1.6, uCenterOf(r) - 2.6);
+      const lx2 = planUtoX(side > 0 ? offU : offU2);
+      B.addCyl('porcelain', lx2, y0 + r.h - 0.03, lampZ, 0.05, 0.045, 0.05, 10);
+      const l2 = ctx.addLamp({
+        pos: [lx2, lampY, lampZ], color: 0xffc478, intensity: 1.3, distance: 14, kind: 'room',
+        zone: 'apt', shade: false, pullCord: false, noCeilingCord: true,
+        aptIndex, roomId: r.id, groupKey: `room-${aptIndex}-${r.id}`
+      });
+      if (!r._roomLamp2) r._roomLamp2 = l2;
+    }
+    // Subtle wooden cross-beams under high ceilings reduce the 'flat empty hall' feel without adding any collider (< head height never touched)
+    if (!r.isLoftHall && rArea > 45) {
+      const beamZ0 = r.z0 + (r.z1 - r.z0) * 0.33, beamZ1 = r.z0 + (r.z1 - r.z0) * 0.67;
+      const [bx0, bx1] = planUIntervalWorldX(side, r.u0 + 0.06, r.u1 - 0.06);
+      for (const bz of [beamZ0, beamZ1]) B.addBox('woodDark', (bx0 + bx1) / 2, y0 + r.h - 0.075, bz, bx1 - bx0, 0.11, 0.13, { worldUV: false });
+    }
   }
 
   // ---- Outer wall interior linings & wall decor (posters, sockets, stains) ----
@@ -1209,8 +1230,8 @@ function emitApartment(ctx, L, mgr) {
     return ex;
   }
 
-  function computeRoomWalkGrid(room, extraBodies = []) {
-    // Exact parity with physical movement / connectAudit passable(): W.colGrid colliders + dynAabbs + door segments + groundAt floor level
+  // Snapshot static walk obstacles (ground, furniture/props colliders, door leaves) once; candidate extraBodies applied incrementally.
+  function createRoomWalkBase(room) {
     const yRef = room.floorY, rad = 0.28, CS = 0.2;
     const uMin = room.u0 + 0.07, uMax = room.u1 - 0.07, zMin = room.z0 + 0.07, zMax = room.z1 - 0.07;
     const ix0 = Math.ceil(uMin / CS - 1e-6), ix1 = Math.floor(uMax / CS + 1e-6);
@@ -1232,11 +1253,9 @@ function emitApartment(ctx, L, mgr) {
       const ua = Math.abs(b.minX) - 2.2, ub = Math.abs(b.maxX) - 2.2;
       boxArr.push(Math.min(ua, ub), Math.max(ua, ub), b.minZ, b.maxZ);
     }
-    const exArr = [];
-    for (const b of (extraBodies || [])) exArr.push(b.u0, b.u1, b.z0, b.z1);
     const doorArr = [];
     for (const d of ctx.doors) {
-      if (d.aptIndex !== aptIndex) continue; // room walk grid must only consider THIS apartment's doors (u is unsigned |X|-2.2, mirror doors from other side pollute it)
+      if (d.aptIndex !== aptIndex) continue;
       if (yRef + 1.7 < d.hy || yRef + 0.3 > d.hy + d.height) continue;
       const rot = d.group.rotation.y;
       const ex = d.hx + d.width * Math.cos(rot), ez = d.hz - d.width * Math.sin(rot);
@@ -1261,13 +1280,6 @@ function emitApartment(ctx, L, mgr) {
           if (dx * dx + dz * dz < r2) { hit = true; break; }
         }
         if (hit) { blocked[iz * nx + ix] = 1; continue; }
-        for (let i = 0; i < exArr.length; i += 4) {
-          const minX = exArr[i], maxX = exArr[i + 1], minZ = exArr[i + 2], maxZ = exArr[i + 3];
-          const cx = u < minX ? minX : (u > maxX ? maxX : u), cz = z < minZ ? minZ : (z > maxZ ? maxZ : z);
-          const dx = u - cx, dz = z - cz;
-          if (dx * dx + dz * dz < r2) { hit = true; break; }
-        }
-        if (hit) { blocked[iz * nx + ix] = 1; continue; }
         for (let i = 0; i < doorArr.length; i += 5) {
           const x1 = doorArr[i], z1 = doorArr[i + 1], sx = doorArr[i + 2], sz = doorArr[i + 3], l2 = sx * sx + sz * sz || 1e-6;
           let tt = ((u - x1) * sx + (z - z1) * sz) / l2; tt = tt < 0.02 ? 0.02 : (tt > 0.99 ? 0.99 : tt);
@@ -1275,6 +1287,27 @@ function emitApartment(ctx, L, mgr) {
           if (dx * dx + dz * dz < doorArr[i + 4]) { hit = true; break; }
         }
         if (hit) blocked[iz * nx + ix] = 1;
+      }
+    }
+    return { yRef, rad, CS, uMin, uMax, zMin, zMax, ix0, iz0, nx, nz, baseBlocked: blocked };
+  }
+
+  function computeRoomWalkGridFromBase(base, room, extraBodies = []) {
+    const { rad, CS, uMin, uMax, zMin, zMax, ix0, iz0, nx, nz, baseBlocked } = base;
+    const blocked = baseBlocked.slice();
+    const r2 = rad * rad;
+    for (const b of (extraBodies || [])) {
+      const ixA = Math.max(0, Math.floor((b.u0 - rad) / CS) - 1 - ix0), ixB = Math.min(nx - 1, Math.ceil((b.u1 + rad) / CS) + 1 - ix0);
+      const izA = Math.max(0, Math.floor((b.z0 - rad) / CS) - 1 - iz0), izB = Math.min(nz - 1, Math.ceil((b.z1 + rad) / CS) + 1 - iz0);
+      for (let iz = izA; iz <= izB; iz++) {
+        const z = (iz0 + iz) * CS;
+        for (let ix = ixA; ix <= ixB; ix++) {
+          if (blocked[iz * nx + ix]) continue;
+          const u = (ix0 + ix) * CS;
+          const cx = u < b.u0 ? b.u0 : (u > b.u1 ? b.u1 : u), cz = z < b.z0 ? b.z0 : (z > b.z1 ? b.z1 : z);
+          const dx = u - cx, dz = z - cz;
+          if (dx * dx + dz * dz < r2) blocked[iz * nx + ix] = 1;
+        }
       }
     }
     // Proper connected-component labeling of free floor cells: one label per connected region.
@@ -1305,7 +1338,6 @@ function emitApartment(ctx, L, mgr) {
     let mainLabel = 0, mainCount = 0;
     for (let c = 1; c <= numComp; c++) if (compSizes[c] > mainCount) { mainCount = compSizes[c]; mainLabel = c; }
 
-    // Find nearest free cell to each door anchor and verify it belongs to the SAME main component
     const anchors = roomDoorAnchors.get(room.id) || [];
     let allInMain = true;
     for (let ai = 0; ai < anchors.length; ai++) {
@@ -1330,6 +1362,15 @@ function emitApartment(ctx, L, mgr) {
     const seen = new Uint8Array(comp.length);
     for (let i = 0; i < comp.length; i++) if (mainLabel !== 0 && comp[i] === mainLabel) seen[i] = 1;
     return { ok, count: mainCount, seen, blocked, nx, nz, CS, u0: ix0 * CS - 0.5 * CS, z0: iz0 * CS - 0.5 * CS, bodies: [] };
+  }
+
+  function computeRoomWalkGrid(room, extraBodies = []) {
+    return computeRoomWalkGridFromBase(createRoomWalkBase(room), room, extraBodies);
+  }
+
+  function createRoomWalkGridChecker(room) {
+    const base = createRoomWalkBase(room);
+    return (extraBodies = []) => computeRoomWalkGridFromBase(base, room, extraBodies);
   }
 
   function roomHasConnectedDoors(room, extraBodies = []) {
@@ -1440,7 +1481,7 @@ function emitApartment(ctx, L, mgr) {
   }
   function yBaseOf(room) { return room.floorY; }
 
-  // Build interactive furniture for each normal room  // Build interactive furniture for each normal room by role with rich variety & guaranteed containers per room
+  // Build interactive furniture for each normal room by role with rich variety & guaranteed containers per room
   for (const room of L.rooms) {
     if (room.isSecret) continue;
     const role = room.role || 'storage';
@@ -1530,7 +1571,7 @@ function emitApartment(ctx, L, mgr) {
     // Large-room furnishing enrichment (3-7 big rooms per household -> fill generously so rooms are furnished & rich in containers)
     if (room.role !== 'foyer') {
       const already = (ioByRoom.get(room.id) || []).length;
-      const targetPieces = Math.min(13, Math.max(6, Math.round(area / 14)));
+      const targetPieces = Math.min(15, Math.max(6, Math.round(area / 11)));
       const pool = [];
       if (role === 'living') {
         pool.push(
@@ -1646,6 +1687,29 @@ function emitApartment(ctx, L, mgr) {
 
   }
 
+  // ---- Interior wall light switches for persistent room lamps + large-room functional zoning fill ----
+  {
+    const swResults = [];
+    for (const room of L.rooms) {
+      if (room.isSecret || room.isMezz || !room._roomLamp) continue;
+      const spot = findRoomSwitchSpot(ctx, room, side, y0, roomDoorAnchors.get(room.id) || []);
+      if (!spot) continue;
+      const pl = new Placer(ctx, spot.x, y0 + 1.32, spot.z, Math.atan2(spot.nx, spot.nz));
+      pl.box('plasticWhite', 0, -0.05, 0.01, 0.09, 0.1, 0.024);
+      pl.box('porcelain', 0, -0.016, 0.024, 0.034, 0.032, 0.014);
+      const sw = { pos: new THREE.Vector3(spot.x + spot.nx * 0.045, y0 + 1.32, spot.z + spot.nz * 0.045), label: room.name + '灯开关', roomLamp: room._roomLamp, roomId: room.id, aptIndex };
+      ctx.switches.push(sw);
+      room._roomSwitch = sw;
+      swResults.push(sw);
+    }
+    ctx.roomSwitches3 = (ctx.roomSwitches3 || []).concat(swResults);
+
+    for (const room of L.rooms) {
+      if (room.isSecret || room.isMezz || room.role === 'foyer') continue;
+      enrichLargeRoomInterior(ctx, room, side, placedFurn.get(room.id) || [], (roomKeep.get(room.id) || []).concat(approachKeeps.get(room.id) || []), rng, roomHasConnectedDoors);
+    }
+  }
+
   // ---- Floor hatch secret ----
   if (L.floorHatchSpec) {
     const hp = L.floorHatchSpec;
@@ -1740,7 +1804,7 @@ function emitApartment(ctx, L, mgr) {
     hasSecret: secretResults.hasSecret,
     planToWorldX: (u) => planToWorldX(side, u),
     _roomKeep: roomKeep, _approachKeeps: approachKeeps, _placedFurn: placedFurn,
-    _roomDoorAnchors: roomDoorAnchors, _computeRoomWalkGrid: computeRoomWalkGrid,
+    _roomDoorAnchors: roomDoorAnchors, _computeRoomWalkGrid: computeRoomWalkGrid, _createRoomWalkGridChecker: createRoomWalkGridChecker,
     _roomHasConnectedDoors: roomHasConnectedDoors, _roomExtraBlocked: roomExtraBlocked,
     _plannedDoors: L.plannedDoors, _roomById: L.roomById,
     refreshRoomFreePoint: (room) => { room.freePoint = pickConnectedFreePoint(room); return room.freePoint; }
@@ -1906,6 +1970,255 @@ function addBathroomDecor3(ctx, room, side, rng) {
 
 function addDecorPostersAndClutter(room) {
   void room;
+}
+
+// Find a flush interior wall spot for a room's persistent-lamp switch.
+// Verifies real 'wall' collider backing at switch height (auto-avoids door & window openings), clear standing spot in front,
+// and prefers positions ~0.85m beside an existing room door.
+function findRoomSwitchSpot(ctx, room, side, y0, anchors = []) {
+  const W = ctx.world;
+  const PX = (u) => planToWorldX(side, u);
+  const anchorWorld = anchors.map(a => ({ x: PX(a.u), z: a.z }));
+  const inWallAt = (px, py, pz) => {
+    for (const c of W.queryGrid(W.colGrid, px, pz, 0.08)) {
+      if (c && c.enabled !== false && c.tag === 'wall' && px >= c.minX && px <= c.maxX && pz >= c.minZ && pz <= c.maxZ && py >= c.minY && py <= c.maxY) return c;
+    }
+    return null;
+  };
+  const boxClear = (px, pz, r) => {
+    for (const c of W.queryGrid(W.colGrid, px, pz, r + 0.3)) {
+      if (!c || c.enabled === false || c.maxY <= room.floorY + 0.42 || c.minY >= room.floorY + 1.8) continue;
+      const cx = Math.max(c.minX, Math.min(px, c.maxX)), cz = Math.max(c.minZ, Math.min(pz, c.maxZ));
+      if ((px - cx) * (px - cx) + (pz - cz) * (pz - cz) < r * r) return false;
+    }
+    return true;
+  };
+
+  let best = null, bestScore = -Infinity;
+  const sides = [
+    { iu: 1, iz: 0 }, { iu: -1, iz: 0 }, { iu: 0, iz: 1 }, { iu: 0, iz: -1 }
+  ];
+  const py = y0 + 1.32;
+  for (const sd of sides) {
+    const nx = side * sd.iu, nz = sd.iz;
+    for (let i = 0; i <= 26; i++) {
+      const t = 0.12 + 0.76 * (i / 26);
+      const wx0 = sd.iu !== 0 ? PX(sd.iu > 0 ? room.u0 : room.u1) : PX(room.u0 + (room.u1 - room.u0) * t);
+      const wz0 = sd.iz !== 0 ? (sd.iz > 0 ? room.z0 : room.z1) : room.z0 + (room.z1 - room.z0) * t;
+      const cands = W.queryGrid(W.colGrid, wx0, wz0, 0.55);
+      for (const c of cands) {
+        if (!c || c.enabled === false || c.tag !== 'wall') continue;
+        if (py < c.minY + 0.02 || py > c.maxY - 0.02) continue;
+        let fx, fz;
+        if (nx !== 0) {
+          fx = nx > 0 ? c.maxX : c.minX;
+          fz = wz0;
+          if (fz < c.minZ + 0.15 || fz > c.maxZ - 0.15) continue;
+          if (wx0 < fx - (nx > 0 ? 0.45 : 0.15) || wx0 > fx + (nx > 0 ? 0.15 : 0.45)) continue;
+        } else {
+          fx = wx0;
+          fz = nz > 0 ? c.maxZ : c.minZ;
+          if (fx < c.minX + 0.15 || fx > c.maxX - 0.15) continue;
+          if (wz0 < fz - (nz > 0 ? 0.45 : 0.15) || wz0 > fz + (nz > 0 ? 0.15 : 0.45)) continue;
+        }
+        // Solid backing across full switch plate width (-0.09, 0, +0.09m along wall tangent)
+        const tx = nz, tz = -nx;
+        if (![-0.09, 0, 0.09].every(off => !!inWallAt(fx - nx * 0.04 + tx * off, py, fz - nz * 0.04 + tz * off))) continue;
+        // Must not be inside wall 5cm in front of face
+        if (inWallAt(fx + nx * 0.05, py, fz + nz * 0.05)) continue;
+        // Standing spot 0.45m out must be clear & on this floor
+        const sx = fx + nx * 0.45, sz = fz + nz * 0.45;
+        if (!boxClear(sx, sz, 0.22)) continue;
+        const gr = W.groundAt(sx, sz, 0.12, y0 + 0.3, 0.4);
+        if (Math.abs(gr.y - room.floorY) > 0.15) continue;
+        if ((ctx.switches || []).some(s => Math.hypot(s.pos.x - fx, s.pos.z - fz) < 0.8 && Math.abs(s.pos.y - py) < 1)) continue;
+
+        let minDoorD = 99;
+        for (const a of anchorWorld) minDoorD = Math.min(minDoorD, Math.hypot(a.x - fx, a.z - fz));
+        // Prefer 0.6..1.4m from a room doorway; penalize being right on outer window-less facade corners less important
+        const doorScore = minDoorD < 90 ? -Math.abs(minDoorD - 0.95) : -4.0;
+        const score = doorScore + (sd.iu !== 0 ? 0.15 : 0); // slight preference for side partitions (like real entry switches)
+        if (score > bestScore) { bestScore = score; best = { x: fx, z: fz, nx, nz }; }
+      }
+    }
+  }
+  return best;
+}
+
+// Fill oversized apartments with natural functional sub-zones (living islands, dining corners, storage piles, rugs & inner-wall posters)
+// so 5-8x rooms feel like real lived-in homes rather than empty halls with a ring of wardrobes. Keeps 5-8x size untouched.
+// Every static collider-bearing prop is placed ONLY after overlap + doorway keep + computeRoomWalkGrid connectivity checks pass.
+function enrichLargeRoomInterior(ctx, room, side, placed, keeps, rng, connCheck) {
+  const B = ctx.batch, W = ctx.world;
+  const PX = (u) => planToWorldX(side, u);
+  const floorY = room.floorY;
+  const area = (room.u1 - room.u0) * (room.z1 - room.z0);
+  if (area < 18) return;
+
+  const rectFor = (uc, zc, w, d, rotY) => {
+    const c = Math.abs(Math.cos(rotY)), s = Math.abs(Math.sin(rotY));
+    const us = (w * c + d * s) / 2, zs = (w * s + d * c) / 2;
+    return { u0: uc - us, u1: uc + us, z0: zc - zs, z1: zc + zs };
+  };
+
+  // Cheap pure-geometry precheck (NO walk-grid connectivity here — connectivity is only checked on the few shortlisted winners)
+  const fits = (uc, zc, w, d, rotY, padKeep = 0.05, padPlaced = 0.5) => {
+    const ur = rectFor(uc, zc, w, d, rotY);
+    if (ur.u0 < room.u0 + 0.32 || ur.u1 > room.u1 - 0.32 || ur.z0 < room.z0 + 0.32 || ur.z1 > room.z1 - 0.32) return null;
+    for (const k of keeps) if (rectsOverlap(ur, k, padKeep)) return null;
+    for (const p of placed) if (rectsOverlap(ur, p, padPlaced)) return null;
+    return ur;
+  };
+  const connOk = (rects) => (!connCheck || connCheck(room, rects));
+
+  // Choose interior pocket far from already-placed items so empty middle areas get filled instead of piling along walls.
+  // Score all cheap geometry-valid candidates first, then verify walk-grid connectivity on top-ranked few only.
+  function pickInteriorSpot(w, d, rotY, padPlaced = 0.5) {
+    const scored = [];
+    for (let iu = 0; iu < 11; iu++) for (let iz = 0; iz < 11; iz++) {
+      const uc = room.u0 + 1.25 + (room.u1 - room.u0 - 2.5) * (iu / 10) + (rng.next() - 0.5) * 0.25;
+      const zc = room.z0 + 1.25 + (room.z1 - room.z0 - 2.5) * (iz / 10) + (rng.next() - 0.5) * 0.25;
+      const ur = fits(uc, zc, w, d, rotY, 0.05, padPlaced);
+      if (!ur) continue;
+      let minD = Math.min(uc - room.u0, room.u1 - uc, zc - room.z0, room.z1 - zc);
+      for (const p of placed) {
+        const du = Math.max(0, Math.max(p.u0 - uc, uc - p.u1)), dz = Math.max(0, Math.max(p.z0 - zc, zc - p.z1));
+        minD = Math.min(minD, Math.hypot(du, dz));
+      }
+      scored.push({ uc, zc, ur, score: minD + rng.next() * 0.35 });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    for (const cand of scored.slice(0, 6)) {
+      if (connOk([cand.ur])) { placed.push(cand.ur); return cand; }
+    }
+    return null;
+  }
+
+  const placeRug = (uc, zc, w, d) => {
+    const wx = PX(uc);
+    B.addBox('curtain', wx, floorY + 0.007, zc, w, 0.008, d, { worldUV: false, uvScale: 1.5 });
+  };
+
+  const role = room.role || 'storage';
+  const placeDiningIsland = () => {
+    const spot = pickInteriorSpot(2.15, 2.15, 0, 0.45);
+    if (!spot) return false;
+    const wx = PX(spot.uc), wz = spot.zc;
+    addDiningSet(ctx, wx, floorY, wz, rng.pick([0, Math.PI / 2]));
+    return true;
+  };
+  const placeSofaLounge = (sofaW = 1.9) => {
+    for (let tries = 0; tries < 40; tries++) {
+      const iu = rng.pick([-1, 0, 1]), iz = iu === 0 ? rng.pick([-1, 1]) : rng.pick([-1, 0, 1]);
+      if (iu === 0 && iz === 0) continue;
+      const l = Math.hypot(iu, iz), inU = iu / l, inZ = iz / l; // plan inward direction sofa faces
+      const rotY = Math.atan2(side * inU, inZ);
+      const uc = room.u0 + 1.5 + rng.next() * Math.max(0.1, room.u1 - room.u0 - 3.0);
+      const zc = room.z0 + 1.5 + rng.next() * Math.max(0.1, room.z1 - room.z0 - 3.0);
+      const sUr = fits(uc, zc, sofaW, 0.9, rotY, 0.05, 0.5);
+      if (!sUr) continue;
+      const tuc = uc + inU * 1.12, tzc = zc + inZ * 1.12;
+      const tUr = fits(tuc, tzc, 1.24, 0.64, rotY, 0.05, 0.35);
+      if (!connOk(tUr ? [sUr, tUr] : [sUr])) continue;
+      placed.push(sUr);
+      addSofa(ctx, PX(uc), floorY, zc, rotY, { w: sofaW });
+      if (tUr) { placed.push(tUr); addTeaTable(ctx, PX(tuc), floorY, tzc, rotY); }
+      if (area >= 30) placeRug((uc + (tUr ? tuc : uc)) / 2, (zc + (tUr ? tzc : zc)) / 2, 2.6, 2.2);
+      return true;
+    }
+    return false;
+  };
+  const placeClutterCluster = () => {
+    // addClutterPile's collider is offset by local (0.18*s, 0.05*s) and spans ~1.1s x 0.56s: use conservative enclosing square
+    // half-side 0.86*s around (uc,zc) so connectivity/overlap checks ALWAYS cover the true static collider for any rotation.
+    const s = rng.range(0.9, 1.2);
+    const halfSide = 0.86 * s;
+    const spot = pickInteriorSpot(halfSide * 2, halfSide * 2, 0, 0.35);
+    if (!spot) return false;
+    addClutterPile(ctx, PX(spot.uc), floorY, spot.zc, rng.range(0, Math.PI * 2), s);
+    return true;
+  };
+  const placeStoolNook = () => {
+    const spot = pickInteriorSpot(0.55, 0.55, 0, 0.45);
+    if (!spot) return false;
+    addStool(ctx, PX(spot.uc), floorY, spot.zc, rng.pick(['plasticRed', 'woodMid', 'woodDark']));
+    return true;
+  };
+
+  if (role === 'living') {
+    placeSofaLounge(1.9);
+    if (area >= 38) { placeDiningIsland(); placeSofaLounge(1.5); }
+    if (area >= 55) { placeDiningIsland(); placeClutterCluster(); placeStoolNook(); }
+    placeClutterCluster();
+  } else if (role === 'bedroom' || role === 'loftMezz') {
+    placeSofaLounge(1.45);
+    if (area >= 35) placeDiningIsland();
+    placeClutterCluster();
+    if (area >= 50) { placeClutterCluster(); placeStoolNook(); }
+  } else if (role === 'study') {
+    placeDiningIsland();
+    placeClutterCluster();
+    placeClutterCluster();
+    if (area >= 40) { placeSofaLounge(1.4); placeStoolNook(); }
+  } else if (role === 'kitchen') {
+    if (area >= 28) placeDiningIsland();
+    placeClutterCluster();
+    placeClutterCluster();
+    placeStoolNook();
+  } else if (role === 'bath') {
+    placeClutterCluster();
+  } else {
+    // storage / corridor
+    const nPiles = area >= 60 ? 5 : (area >= 35 ? 3 : 2);
+    for (let i = 0; i < nPiles; i++) placeClutterCluster();
+    placeStoolNook();
+    if (area >= 45) placeDiningIsland();
+  }
+
+  // Interior partition wall posters (non-emissive poster atlas; verified solid wall, clear front, away from doors/switches)
+  const posterCandidates = [];
+  for (const c of W.colliders) {
+    if (!c || c.enabled === false || c.tag !== 'wall') continue;
+    const dx = c.maxX - c.minX, dz = c.maxZ - c.minZ;
+    if (c.maxY - c.minY < 2.2 || Math.min(dx, dz) > 0.35 || Math.max(dx, dz) < 1.8) continue;
+    if (c.maxY < floorY + 2.2 || c.minY > floorY + 0.2) continue;
+    const alongX = dx >= dz;
+    const faceCoord = alongX ? ((room.z0 + room.z1) / 2 > (c.minZ + c.maxZ) / 2 ? c.maxZ : c.minZ) : ((PX((room.u0 + room.u1) / 2) > (c.minX + c.maxX) / 2) ? c.maxX : c.minX);
+    const nx = alongX ? 0 : Math.sign(PX((room.u0 + room.u1) / 2) - faceCoord) || 1;
+    const nz = alongX ? Math.sign((room.z0 + room.z1) / 2 - faceCoord) || 1 : 0;
+    const segLo = alongX ? c.minX : c.minZ, segHi = alongX ? c.maxX : c.maxZ;
+    for (let s = segLo + 0.7; s <= segHi - 0.7; s += 0.85) {
+      const wx = alongX ? s : faceCoord, wz = alongX ? faceCoord : s;
+      // Must belong to this room's interior (not stairwell/other apartment wall side)
+      if (wx < Math.min(PX(room.u0), PX(room.u1)) || wx > Math.max(PX(room.u0), PX(room.u1))) continue;
+      if (wz < room.z0 || wz > room.z1) continue;
+      posterCandidates.push({ wx, wz, nx, nz, faceCoord, axis: alongX ? 'x' : 'z', along: alongX ? wx : wz });
+    }
+  }
+  let hung = 0;
+  const maxPosters = area >= 55 ? 5 : 3;
+  for (const pc of posterCandidates) {
+    if (hung >= maxPosters) break;
+    if (pc.wx < 2.3 && pc.wx > -2.3) continue;
+    // Verify solid wall behind full poster width at y=floorY+1.62 and no door/window cutout
+    const py = floorY + 1.62, tx = pc.nz, tz = -pc.nx;
+    const solidOk = [-0.24, 0, 0.24].every(off => {
+      const px = pc.wx + tx * off - pc.nx * 0.05, pz = pc.wz + tz * off - pc.nz * 0.05;
+      return W.queryGrid(W.colGrid, px, pz, 0.06).some(cc => cc && cc.enabled !== false && cc.tag === 'wall' && px >= cc.minX && px <= cc.maxX && pz >= cc.minZ && pz <= cc.maxZ && py >= cc.minY && py <= cc.maxY);
+    });
+    if (!solidOk) continue;
+    // Front clearance so tall wardrobe doesn't hide it
+    const frontX = pc.wx + pc.nx * 0.42, frontZ = pc.wz + pc.nz * 0.42;
+    const blockedFront = W.queryGrid(W.colGrid, frontX, frontZ, 0.45).some(cc => cc && cc.enabled !== false && cc.maxY > floorY + 1.3 && cc.minY < floorY + 2.0 && frontX > cc.minX - 0.12 && frontX < cc.maxX + 0.12 && frontZ > cc.minZ - 0.12 && frontZ < cc.maxZ + 0.12);
+    if (blockedFront) continue;
+    if ((ctx.switches || []).some(sw => Math.hypot(sw.pos.x - pc.wx, sw.pos.z - pc.wz) < 0.65 && Math.abs(sw.pos.y - py) < 1)) continue;
+    if (room._roomPosters && room._roomPosters.some(r => Math.hypot(r.wx - pc.wx, r.wz - pc.wz) < 0.95)) continue;
+    if (!room._roomPosters) room._roomPosters = [];
+    room._roomPosters.push({ wx: pc.wx, wz: pc.wz });
+    const cell = (room.aptIndex * 7 + hung * 5 + Math.round(Math.abs(pc.wx))) % 14;
+    poster(ctx, cell, pc.axis, pc.faceCoord, pc.nz || pc.nx, pc.along, py, 0.46, 0.64, (rng.next() - 0.5) * 0.05);
+    hung++;
+  }
 }
 
 function tryPlaceMover(ctx, room, side, placed, keeps, rng, mgr, aptIndex, connCheck = null) {

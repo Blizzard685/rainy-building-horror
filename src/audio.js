@@ -14,8 +14,12 @@ export class AudioEngine {
     this.buffers = new Map();
     this.clipLoadPromise = null;
     this.activeVoices = new Set();
-    this.maxClipVoices = 16;
+    this.maxClipVoices = 24;
     this.playedClipLog = [];
+    this._lastClapIdx = -1;
+    this.playerPos = null;
+    this._dreadLevel = 0;
+    this._dreadVoices = { rumble: null, heart: null };
   }
 
   init() {
@@ -404,6 +408,7 @@ export class AudioEngine {
     const ac = this.ac, t = ac.currentTime;
     this.indoorFactor = indoorFactor;
     this.zone = zone;
+    if (playerPos) this.playerPos = playerPos;
 
     this.updateListener(camera);
 
@@ -554,132 +559,101 @@ export class AudioEngine {
 
   footstep(surface = 'cement', run = 0) {
     if (!this.ready) return;
-    const ac = this.ac, t = ac.currentTime;
-    const g = ac.createGain();
-    const rev = ac.createGain(); rev.gain.value = (this.zone === 'stairwell' || this.zone === 'foyer') ? 0.85 : 0.3;
-    g.connect(this.master); g.connect(rev); rev.connect(this.reverbSend);
-
-    const vol = (0.22 + run * 0.16);
+    // Real recorded CC0 footsteps spatialized at the player's feet + zone reverb (replaces synthetic sine thuds & noise bursts)
+    const basePos = this.playerPos || (typeof window !== 'undefined' && window.__rain && window.__rain.player ? window.__rain.player.pos : null);
+    const pos = basePos ? { x: basePos.x + (Math.random() - 0.5) * 0.14, y: basePos.y + 0.06, z: basePos.z + (Math.random() - 0.5) * 0.14 } : null;
+    const reverb = this.zone === 'stairwell' || this.zone === 'foyer' ? 0.65 : (this.zone === 'backrooms' ? 0.6 : 0.32);
+    const vol = 0.52 + run * 0.32;
     if (surface === 'wood') {
-      // hollow thud + occasional floorboard creak
-      const o = ac.createOscillator(); o.type = 'sine';
-      o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(58, t + 0.08);
-      g.gain.setValueAtTime(vol * 0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-      o.connect(g); o.start(t); o.stop(t + 0.13);
-      if (Math.random() < 0.34) {
-        const c = ac.createOscillator(); c.type = 'sawtooth';
-        const f0 = 290 + Math.random() * 130;
-        c.frequency.setValueAtTime(f0, t + 0.02);
-        c.frequency.linearRampToValueAtTime(f0 * 0.78, t + 0.19);
-        const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 950; bp.Q.value = 9;
-        const cg = ac.createGain();
-        cg.gain.setValueAtTime(0.0001, t + 0.02); cg.gain.linearRampToValueAtTime(0.038 + run * 0.02, t + 0.05);
-        cg.gain.exponentialRampToValueAtTime(0.0005, t + 0.23);
-        c.connect(bp); bp.connect(cg); cg.connect(this.master); cg.connect(rev);
-        c.start(t + 0.02); c.stop(t + 0.26);
-      }
-    } else if (surface === 'wet') {
-      // wet shoe slap + water splash
-      const s = ac.createBufferSource(); s.buffer = this.whiteBuf;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1450 + Math.random() * 500; bp.Q.value = 1.1;
-      g.gain.setValueAtTime(vol * 1.1, t);
-      g.gain.exponentialRampToValueAtTime(vol * 0.25, t + 0.035);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-      s.connect(bp); bp.connect(g); s.start(t, Math.random(), 0.16);
-    } else if (surface === 'tile' || surface === 'terrazzo') {
-      const s = ac.createBufferSource(); s.buffer = this.whiteBuf;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2100 + Math.random() * 600; bp.Q.value = 2.2;
-      g.gain.setValueAtTime(vol * 0.85, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-      s.connect(bp); bp.connect(g); s.start(t, Math.random(), 0.06);
-      const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(115, t);
-      const og = ac.createGain(); og.gain.setValueAtTime(vol * 0.7, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-      o.connect(og); og.connect(this.master); o.start(t); o.stop(t + 0.09);
-    } else {
-      // concrete stairwell thud (echoes up stairwell!)
-      const s = ac.createBufferSource(); s.buffer = this.brownBuf;
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520 + Math.random() * 150;
-      g.gain.setValueAtTime(vol * 1.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-      s.connect(lp); lp.connect(g); s.start(t, Math.random(), 0.14);
-      const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(92, t); o.frequency.exponentialRampToValueAtTime(50, t + 0.09);
-      const og = ac.createGain(); og.gain.setValueAtTime(vol * 0.75, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-      o.connect(og); og.connect(this.master); o.start(t); o.stop(t + 0.12);
+      const v = this.playClip('step_wood_single', { pos, volume: vol, rate: 0.88 + Math.random() * 0.24, refDist: 1.2, maxDist: 22, rolloff: 1.3, reverbSend: reverb, tag: 'p_step_wood', offset: Math.random() * 0.02 });
+      if (Math.random() < 0.2) this.playClip('wood_stress_3', { pos, volume: 0.16 + run * 0.12, rate: 0.95 + Math.random() * 0.2, refDist: 1.2, tag: 'p_step_creak' });
+      return v;
     }
-    setTimeout(() => { try { rev.disconnect(); } catch (_) {} }, 3500);
+    const pickIdx = 1 + Math.floor(Math.random() * 3);
+    const rateBase = (surface === 'tile' || surface === 'terrazzo') ? 1.12 : (surface === 'wet' ? 1.08 : 0.95);
+    const v = this.playClip('step_concrete_' + pickIdx, { pos, volume: surface === 'wet' ? vol * 0.82 : vol, rate: rateBase + Math.random() * 0.14, refDist: 1.25, maxDist: 24, rolloff: 1.3, reverbSend: reverb, tag: 'p_step_concrete' });
+    if (surface === 'wet' && this.ac) {
+      // Subtle real-footstep companion: light wet water pat (low-level filtered noise layer, not the main transient)
+      const ac = this.ac, t = ac.currentTime;
+      const s = ac.createBufferSource(); s.buffer = this.whiteBuf;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700 + Math.random() * 400; bp.Q.value = 1.4;
+      const g = ac.createGain(); g.gain.setValueAtTime(0.11 + run * 0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      s.connect(bp); bp.connect(g); g.connect(this.master);
+      s.start(t, Math.random(), 0.12);
+    }
+    return v;
   }
 
   doorSwing(pos, opening, metal) {
     if (!this.ready) return;
-    const ac = this.ac, t = ac.currentTime;
-    const { panner } = this.makePanner(pos, 1.8, 30, 1.4);
-
-    // latch clunk
-    const latch = ac.createBufferSource(); latch.buffer = this.whiteBuf;
-    const llp = ac.createBiquadFilter(); llp.type = 'lowpass'; llp.frequency.value = metal ? 1800 : 900;
-    const lg = ac.createGain(); lg.gain.setValueAtTime(metal ? 0.5 : 0.28, t); lg.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-    latch.connect(llp); llp.connect(lg); lg.connect(panner);
-    latch.start(t, Math.random(), 0.09);
-
-    // hinge creak (FM modulated sawtooth through resonant bandpass)
-    const dur = metal ? 0.95 : 0.65 + Math.random() * 0.35;
-    const o = ac.createOscillator(); o.type = 'sawtooth';
-    const f0 = metal ? 165 + Math.random() * 40 : 210 + Math.random() * 90;
-    o.frequency.setValueAtTime(f0, t + 0.04);
-    o.frequency.linearRampToValueAtTime(f0 * (opening ? 1.35 : 0.82), t + dur * 0.5);
-    o.frequency.linearRampToValueAtTime(f0 * (opening ? 1.05 : 0.68), t + dur);
-    const lfo = ac.createOscillator(); lfo.frequency.value = 22 + Math.random() * 14;
-    const lgMod = ac.createGain(); lgMod.gain.value = 22;
-    lfo.connect(lgMod); lgMod.connect(o.frequency);
-    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = metal ? 780 : 1050; bp.Q.value = 7;
-    const cg = ac.createGain();
-    cg.gain.setValueAtTime(0.0005, t + 0.04);
-    cg.gain.linearRampToValueAtTime(metal ? 0.24 : 0.11, t + 0.15);
-    cg.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(bp); bp.connect(cg); cg.connect(panner);
-    o.start(t + 0.04); o.stop(t + dur + 0.05);
-    lfo.start(t + 0.04); lfo.stop(t + dur + 0.05);
-
-    if (metal && !opening) {
-      // iron gate clang on close
-      for (const fr of [310, 493, 860]) {
-        const mo = ac.createOscillator(); mo.type = 'sine'; mo.frequency.value = fr;
-        const mg = ac.createGain(); mg.gain.setValueAtTime(0.12, t + dur * 0.85); mg.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.85 + 0.45);
-        mo.connect(mg); mg.connect(panner);
-        mo.start(t + dur * 0.85); mo.stop(t + dur * 0.85 + 0.5);
-      }
+    // Real recorded door creaks / squeaks / slams instead of FM sawtooth hinge synthesis
+    if (opening) {
+      const clipId = metal ? (Math.random() < 0.6 ? 'door_squeak' : 'door_creak') : (Math.random() < 0.58 ? 'door_creak' : 'door_squeak');
+      return this.playClip(clipId, {
+        pos, volume: metal ? 0.78 : 0.85, rate: 0.92 + Math.random() * 0.16,
+        refDist: 1.8, maxDist: 34, rolloff: 1.3, reverbSend: this.zone === 'stairwell' ? 0.75 : 0.5, tag: 'door_open_real'
+      });
     }
-    setTimeout(() => { try { panner.disconnect(); } catch (_) {} }, (dur + 1.5) * 1000);
+    const slam = metal ? 'door_slam_heavy' : 'door_slam_interior';
+    const v = this.playClip(slam, {
+      pos, volume: metal ? 0.8 : 0.78, rate: metal ? 0.86 : (0.96 + Math.random() * 0.1),
+      refDist: 1.9, maxDist: 36, rolloff: 1.25, reverbSend: 0.65, tag: 'door_close_real'
+    });
+    if (metal) this.playClip('metal_hit', { pos, volume: 0.32, rate: 0.85, refDist: 2.0, tag: 'gate_latch_clang' });
+    return v;
   }
 
   chainRattle(pos) {
     if (!this.ready) return;
-    const ac = this.ac, t0 = ac.currentTime;
-    const { panner } = this.makePanner(pos, 1.6, 24, 1.5);
-    for (let i = 0; i < 9; i++) {
-      const t = t0 + i * (0.035 + Math.random() * 0.025);
-      const s = ac.createBufferSource(); s.buffer = this.whiteBuf;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2800 + Math.random() * 2800; bp.Q.value = 9;
-      const g = ac.createGain(); g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
-      s.connect(bp); bp.connect(g); g.connect(panner);
-      s.start(t, Math.random(), 0.05);
-    }
-    // heavy door rattle thud
-    const o = ac.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(85, t0);
-    const g = ac.createGain(); g.gain.setValueAtTime(0.45, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
-    o.connect(g); g.connect(panner); o.start(t0); o.stop(t0 + 0.2);
-    setTimeout(() => { try { panner.disconnect(); } catch (_) {} }, 2000);
+    this.playClip('key_jingle_short', { pos, volume: 0.78, rate: 1.05 + Math.random() * 0.15, refDist: 1.8, maxDist: 28, rolloff: 1.2, reverbSend: 0.5, tag: 'chain_rattle_real' });
+    this.playClip('metal_hit', { pos, volume: 0.26, rate: 0.9, refDist: 1.8, tag: 'chain_lock_thud' });
   }
 
   clap() {
-    if (!this.ready) return;
-    const ac = this.ac, t = ac.currentTime;
-    for (const off of [0, 0.014]) {
-      const s = ac.createBufferSource(); s.buffer = this.whiteBuf;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1350 + off * 50000; bp.Q.value = 1.3;
-      const g = ac.createGain(); g.gain.setValueAtTime(off === 0 ? 0.55 : 0.42, t + off); g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.032);
-      s.connect(bp); bp.connect(g); g.connect(this.master);
-      const rev = ac.createGain(); rev.gain.value = 1.4; g.connect(rev); rev.connect(this.reverbSend);
-      s.start(t + off, Math.random(), 0.05);
+    if (!this.ready || !this.ac) return null;
+    // 4 distinct real Freesound CC0 clap recordings; avoid immediate repeats, vary rate & loudness naturally.
+    const ids = ['clap_1', 'clap_2', 'clap_3', 'clap_4'];
+    let idx = Math.floor(Math.random() * ids.length);
+    if (idx === this._lastClapIdx) idx = (idx + 1) % ids.length;
+    this._lastClapIdx = idx;
+    const id = ids[idx];
+    const rate = 0.94 + Math.random() * 0.13;
+    const zone = this.zone;
+    const revSend = zone === 'stairwell' || zone === 'foyer' ? 1.05 : (zone === 'backrooms' ? 0.9 : (zone === 'apt' ? 0.62 : 0.22));
+
+    const basePos = this.playerPos || (typeof window !== 'undefined' && window.__rain && window.__rain.player ? window.__rain.player.pos : null);
+    const yaw = (typeof window !== 'undefined' && window.__rain && window.__rain.player) ? window.__rain.player.yaw : 0;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const pos = basePos
+      ? { x: basePos.x + fx * 0.38 + rx * 0.05, y: basePos.y + 1.32, z: basePos.z + fz * 0.38 + rz * 0.05 }
+      : null;
+
+    // Near-field direct clap (HRTF) + faint close body component
+    const v = this.playClip(id, { pos, volume: 0.95, rate, refDist: 2.0, maxDist: 65, rolloff: 0.55, reverbSend: revSend, fadeIn: 0.001, tag: 'player_clap', priority: true });
+    this.playClip(id, { volume: 0.32, rate: rate * 0.995, reverbSend: revSend * 0.35, fadeIn: 0.001, tag: 'player_clap_dry', priority: true });
+
+    // Early wall-reflection taps from the SAME real clap recording (not oscillators): scaled by room geometry
+    const taps = zone === 'stairwell' || zone === 'foyer'
+      ? [[0.031, 0.22, -0.55, 0.4], [0.068, 0.15, 0.6, 0.4], [0.118, 0.09, -0.35, 0.4]]
+      : (zone === 'apt' || zone === 'backrooms'
+        ? [[0.019, 0.12, -0.45, 0.4], [0.041, 0.08, 0.5, 0.4]]
+        : [[0.095, 0.05, 0.2, 0.4]]); // courtyard open air: only faint distant facade bounce
+    if (this.buffers.has(id)) {
+      const ac = this.ac, buf = this.buffers.get(id), t = ac.currentTime;
+      for (const [delay, amp, panVal, lpQ] of taps) {
+        const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800 + delay * 12000; lp.Q.value = lpQ;
+        const g = ac.createGain(); g.gain.setValueAtTime(amp * 0.85, t + delay);
+        let out = g;
+        if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = panVal; g.connect(pn); out = pn; }
+        s.connect(lp); lp.connect(g);
+        out.connect(this.master);
+        const rs = ac.createGain(); rs.gain.value = 0.6; out.connect(rs); rs.connect(this.reverbSend);
+        try { s.start(t + delay); } catch (_) {}
+        setTimeout(() => { try { s.disconnect(); lp.disconnect(); g.disconnect(); rs.disconnect(); if (out !== g) out.disconnect(); } catch (_) {} }, (delay + 3.5) * 1000);
+      }
     }
+    return v || true;
   }
 
   // Soft wooden drawer slide / scrape sound
@@ -695,15 +669,12 @@ export class AudioEngine {
   }
 
   woodCreak(pos, opening = true) {
-    if (!this.ready) return;
-    const ac = this.ac, t = ac.currentTime;
-    const { panner } = this.makePanner(pos, 1.2, 16, 1.5);
-    const o = ac.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(opening ? 155 : 190, t);
-    o.frequency.linearRampToValueAtTime(opening ? 235 : 130, t + 0.28);
-    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 620; lp.Q.value = 3;
-    const g = ac.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.055, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
-    o.connect(lp); lp.connect(g); g.connect(panner); o.start(t); o.stop(t + 0.4);
+    if (!this.ready) return null;
+    const id = Math.random() < 0.5 ? 'wood_stress_1' : 'wood_stress_2';
+    return this.playClip(id, {
+      pos, volume: 0.78, rate: (opening ? 1.0 : 0.88) + Math.random() * 0.16,
+      refDist: 1.5, maxDist: 22, rolloff: 1.4, reverbSend: 0.45, tag: 'wood_creak_real'
+    });
   }
 
   scrape(pos) {
@@ -718,14 +689,7 @@ export class AudioEngine {
 
   paper() {
     if (!this.ready) return;
-    const ac = this.ac, t = ac.currentTime;
-    for (const off of [0, 0.06, 0.13]) {
-      const s = ac.createBufferSource(); s.buffer = this.whiteBuf;
-      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400;
-      const g = ac.createGain(); g.gain.setValueAtTime(0.14, t + off); g.gain.exponentialRampToValueAtTime(0.001, t + off + 0.045);
-      s.connect(hp); hp.connect(g); g.connect(this.master);
-      s.start(t + off, Math.random(), 0.06);
-    }
+    return this.playClip('paper_rustle', { volume: 0.65, rate: 0.95 + Math.random() * 0.15, reverbSend: 0.12, tag: 'paper_real' });
   }
 
   pickup() {
@@ -783,24 +747,40 @@ export class AudioEngine {
     s.start(t, Math.random(), 0.025);
   }
 
-  // Mysterious water pipe knock echoing through riser pipes
+  // Mysterious pipe/wall knock echoing through riser pipes (real knocking recordings at low pitch + stairwell reverb)
   pipeKnock(pos) {
     if (!this.ready) return;
-    const ac = this.ac, t0 = ac.currentTime;
-    const { panner } = this.makePanner(pos, 3.5, 50, 1.1);
-    const hits = [0, 0.32, 0.47 + Math.random() * 0.06];
-    for (const h of hits) {
-      const t = t0 + h;
-      for (const fr of [430, 690, 1120]) {
-        const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = fr * (0.97 + Math.random() * 0.06);
-        const g = ac.createGain();
-        g.gain.setValueAtTime(fr === 430 ? 0.4 : 0.14, t);
-        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.42);
-        o.connect(g); g.connect(panner);
-        o.start(t); o.stop(t + 0.46);
+    this.playClip('knock_soft', { pos, volume: 0.9, rate: 0.78 + Math.random() * 0.08, refDist: 3.0, maxDist: 50, rolloff: 1.0, reverbSend: 1.1, tag: 'pipe_knock_real' });
+  }
+
+  // Sustained darkness-punishment pressure bed: real low rumble ambience + real heartbeat loop whose tempo & loudness track dread.
+  updateDarkPressure(dread, active) {
+    if (!this.ready || !this.ac) return;
+    const target = active ? Math.max(0, Math.min(1, dread || 0)) : 0;
+    this._dreadLevel += (target - this._dreadLevel) * 0.08;
+    const L = this._dreadLevel;
+    const dv = this._dreadVoices;
+    if (active && L > 0.02) {
+      if (!dv.rumble || dv.rumble.stopped) {
+        dv.rumble = this.playClip('dark_rumble', { loop: true, volume: 0.02, fadeIn: 1.5, reverbSend: 0.2, tag: 'dark_rumble_bed', priority: true });
       }
+      if (dv.rumble && !dv.rumble.stopped) {
+        dv.rumble.setVolume(0.08 + L * 0.55);
+        dv.rumble.setRate(0.85 + L * 0.2);
+      }
+      if (L > 0.12 && (!dv.heart || dv.heart.stopped)) {
+        dv.heart = this.playClip('heartbeat_loop', { loop: true, volume: 0.02, fadeIn: 1.0, reverbSend: 0.05, tag: 'dark_heartbeat', priority: true });
+      }
+      if (dv.heart && !dv.heart.stopped) {
+        dv.heart.setVolume(Math.max(0.02, (L - 0.1) * 0.65));
+        dv.heart.setRate(0.85 + L * 0.48);
+      }
+    } else {
+      if (dv.rumble && !dv.rumble.stopped) { dv.rumble.stop(0.9); dv.rumble = null; }
+      if (dv.heart && !dv.heart.stopped) { dv.heart.stop(0.7); dv.heart = null; }
+      this._dreadLevel *= 0.85;
+      if (this._dreadLevel < 0.005) this._dreadLevel = 0;
     }
-    setTimeout(() => { try { panner.disconnect(); } catch (_) {} }, 4500);
   }
 
   distantDogBark() {

@@ -1,0 +1,416 @@
+{
+  "description": "CC0 real recordings from Freesound (pre-trimmed lossless FLAC slices + source credits), processed by scripts/prepare_assets.py into inline OGG clips.",
+  "clips": {
+    "clap_1": {
+      "file": "clap_1.flac",
+      "lufs": -15,
+      "fade": false,
+      "fadeIn": 0.005,
+      "fadeOut": 0.06,
+      "dur": 0.34,
+      "meta": {
+        "title": "Clap-9.wav",
+        "author": "Sorinious_Genious",
+        "license": "CC0",
+        "freesound_id": 561119,
+        "source_page_url": "https://freesound.org/people/Sorinious_Genious/sounds/561119/",
+        "trim": "0.0s + 0.34s",
+        "use": "真实拍手录音 1（近场清脆单拍）"
+      }
+    },
+    "clap_2": {
+      "file": "clap_2.flac",
+      "lufs": -15,
+      "fade": false,
+      "fadeIn": 0.005,
+      "fadeOut": 0.06,
+      "dur": 0.34,
+      "meta": {
+        "title": "Single clap",
+        "author": "randbsoundbites",
+        "license": "CC0",
+        "freesound_id": 789991,
+        "source_page_url": "https://freesound.org/people/randbsoundbites/sounds/789991/",
+        "trim": "0.51s + 0.34s",
+        "use": "真实拍手录音 2（不同手掌力度/腔体）"
+      }
+    },
+    "clap_3": {
+      "file": "clap_3.flac",
+      "lufs": -15,
+      "fade": false,
+      "fadeIn": 0.005,
+      "fadeOut": 0.06,
+      "dur": 0.34,
+      "meta": {
+        "title": "Solo Clap",
+        "author": "OwlStorm",
+        "license": "CC0",
+        "freesound_id": 151219,
+        "source_page_url": "https://freesound.org/people/OwlStorm/sounds/151219/",
+        "trim": "1.12s + 0.34s（从 Solo Clap 中截取单次拍手）",
+        "use": "真实拍手录音 3（室内单人拍手单拍截取）"
+      }
+    },
+    "clap_4": {
+      "file": "clap_4.flac",
+      "lufs": -15,
+      "fade": false,
+      "fadeIn": 0.005,
+      "fadeOut": 0.06,
+      "dur": 0.34,
+      "meta": {
+        "title": "Single applause.wav",
+        "author": "RanneM",
+        "license": "CC0",
+        "freesound_id": 475559,
+        "source_page_url": "https://freesound.org/people/RanneM/sounds/475559/",
+        "trim": "0.60s + 0.34s（从 Single applause 中截取首次单拍）",
+        "use": "真实拍手录音 4（单人鼓掌单拍截取）"
+      }
+    },
+    "roar_angry": {
+      "file": "roar_angry.flac",
+      "lufs": -14,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 2.6,
+      "meta": {
+        "title": "Reproach yell ",
+        "author": "joseppujol",
+        "license": "CC0",
+        "freesound_id": 221549,
+        "source_page_url": "https://freesound.org/people/joseppujol/sounds/221549/",
+        "trim": "0.60s + 2.6s",
+        "use": "人类愤怒怒吼/呵斥真人录音 A（扰动累积重事件）"
+      }
+    },
+    "roar_angry_2": {
+      "file": "roar_angry_2.flac",
+      "lufs": -14,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 2.4,
+      "meta": {
+        "title": "Kingly Yell - NO reverb.wav",
+        "author": "WelvynZPorterSamples",
+        "license": "CC0",
+        "freesound_id": 623449,
+        "source_page_url": "https://freesound.org/people/WelvynZPorterSamples/sounds/623449/",
+        "trim": "0.52s + 2.4s",
+        "use": "人类愤怒嘶吼真人录音 B（干声录制，自带空间混响由引擎叠加）"
+      }
+    },
+    "roar_sharp": {
+      "file": "roar_sharp.flac",
+      "lufs": -14,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 0.68,
+      "meta": {
+        "title": "MAN SCREAM",
+        "author": "queen_westeros",
+        "license": "CC0",
+        "freesound_id": 222582,
+        "source_page_url": "https://freesound.org/people/queen_westeros/sounds/222582/",
+        "trim": "0.0s + 0.68s",
+        "use": "短促尖锐惊吼真人录音（近处突发惊吓/窥视缩回）"
+      }
+    },
+    "heartbeat_loop": {
+      "file": "heartbeat_loop.flac",
+      "lufs": -20,
+      "fade": false,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 3.02,
+      "meta": {
+        "title": "heartbeat-80bpm.wav",
+        "author": "loudernoises",
+        "license": "CC0",
+        "freesound_id": 332820,
+        "source_page_url": "https://freesound.org/people/loudernoises/sounds/332820/",
+        "trim": "2.0s + 3.02s（4×0.755s 整周期截取 + 0.12s 交叉淡化无缝循环）",
+        "use": "真实心跳录音（80 BPM，4 个完整心动周期无缝循环，黑暗压迫底声）"
+      }
+    },
+    "dark_rumble": {
+      "file": "dark_rumble.flac",
+      "lufs": -22,
+      "fade": false,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 9.0,
+      "meta": {
+        "title": "Low Rumble - loopable ambiance",
+        "author": "lennartgreen",
+        "license": "CC0",
+        "freesound_id": 638914,
+        "source_page_url": "https://freesound.org/people/lennartgreen/sounds/638914/",
+        "trim": "2.0s + 9.0s（0.8s 交叉淡化无缝循环）",
+        "use": "真实低频轰鸣环境录音（可循环氛围底声，黑暗惩罚压迫层）"
+      }
+    },
+    "knock_wood": {
+      "file": "knock_wood.flac",
+      "lufs": -15,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 1.4,
+      "meta": {
+        "title": "Knock on Door/Wood | Knocking 3 Times on Wood.mp3",
+        "author": "sukondi",
+        "license": "CC0",
+        "freesound_id": 553297,
+        "source_page_url": "https://freesound.org/people/sukondi/sounds/553297/",
+        "trim": "0.2s + 1.4s",
+        "use": "真实木上敲击三下录音（恐怖小动静：半夜敲门/敲墙）"
+      }
+    },
+    "knock_single": {
+      "file": "knock_single.flac",
+      "lufs": -15,
+      "fade": false,
+      "fadeIn": 0.005,
+      "fadeOut": 0.06,
+      "dur": 0.2,
+      "meta": {
+        "title": "SingleKnock_Wood",
+        "author": "NoisyRedFox",
+        "license": "CC0",
+        "freesound_id": 742356,
+        "source_page_url": "https://freesound.org/people/NoisyRedFox/sounds/742356/",
+        "trim": "0.0s + 0.20s",
+        "use": "真实单次木头敲击声（短促回应敲击）"
+      }
+    },
+    "knock_soft": {
+      "file": "knock_soft.flac",
+      "lufs": -16,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 1.7,
+      "meta": {
+        "title": "Knocking on wood.m4a",
+        "author": "evedel",
+        "license": "CC0",
+        "freesound_id": 517514,
+        "source_page_url": "https://freesound.org/people/evedel/sounds/517514/",
+        "trim": "0.5s + 1.7s",
+        "use": "真实木面轻敲录音（闷响敲门/隔墙回应）"
+      }
+    },
+    "temple_bell": {
+      "file": "temple_bell.flac",
+      "lufs": -17,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 6.5,
+      "meta": {
+        "title": "temple_bell_002.wav",
+        "author": "tec_studio",
+        "license": "CC0",
+        "freesound_id": 668647,
+        "source_page_url": "https://freesound.org/people/tec_studio/sounds/668647/",
+        "trim": "0.0s + 6.5s",
+        "use": "真实寺庙铜钟/铜磬敲击与余音录音（中式灵堂与黑暗惩罚丧钟）"
+      }
+    },
+    "brass_bell": {
+      "file": "brass_bell.flac",
+      "lufs": -17,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 0.9,
+      "meta": {
+        "title": "brass_bell_01_take7",
+        "author": "nicola_ariutti",
+        "license": "CC0",
+        "freesound_id": 331676,
+        "source_page_url": "https://freesound.org/people/nicola_ariutti/sounds/331676/",
+        "trim": "0.0s + 0.9s",
+        "use": "真实黄铜铃短响录音（中式祭台铜铃/引魂铃）"
+      }
+    },
+    "sob_cry": {
+      "file": "sob_cry.flac",
+      "lufs": -17,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 4.5,
+      "meta": {
+        "title": "crying woman.wav",
+        "author": "AlucardsBride",
+        "license": "CC0",
+        "freesound_id": 172738,
+        "source_page_url": "https://freesound.org/people/AlucardsBride/sounds/172738/",
+        "trim": "2.0s + 4.5s",
+        "use": "真实女人哭泣声录音（灵堂/黑暗哭丧）"
+      }
+    },
+    "sob_soft": {
+      "file": "sob_soft.flac",
+      "lufs": -18,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 3.2,
+      "meta": {
+        "title": "Woman crying",
+        "author": "akoecreative",
+        "license": "CC0",
+        "freesound_id": 790620,
+        "source_page_url": "https://freesound.org/people/akoecreative/sounds/790620/",
+        "trim": "2.5s + 3.2s",
+        "use": "真实低声啜泣录音（暗处/祭台低泣）"
+      }
+    },
+    "wood_stress_1": {
+      "file": "wood_stress_1.flac",
+      "lufs": -16,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 0.85,
+      "meta": {
+        "title": "Wood Creak Single V10",
+        "author": "Rudmer_Rotteveel",
+        "license": "CC0",
+        "freesound_id": 506665,
+        "source_page_url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/506665/",
+        "trim": "0.0s + 0.85s",
+        "use": "真实木头吱呀声录音 A（替代合成锯齿波音效）"
+      }
+    },
+    "wood_stress_2": {
+      "file": "wood_stress_2.flac",
+      "lufs": -16,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 1.35,
+      "meta": {
+        "title": "2022-02-06 wood creak 4.wav",
+        "author": "sit_walk",
+        "license": "CC0",
+        "freesound_id": 618082,
+        "source_page_url": "https://freesound.org/people/sit_walk/sounds/618082/",
+        "trim": "0.0s + 1.35s",
+        "use": "真实木头吱呀声录音 B（替代合成锯齿波音效）"
+      }
+    },
+    "wood_stress_3": {
+      "file": "wood_stress_3.flac",
+      "lufs": -16,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 0.55,
+      "meta": {
+        "title": "Creak_floorboard 31.wav",
+        "author": "deleted_user_2104797",
+        "license": "CC0",
+        "freesound_id": 164523,
+        "source_page_url": "https://freesound.org/people/deleted_user_2104797/sounds/164523/",
+        "trim": "0.04s + 0.55s",
+        "use": "真实地板木节受力吱呀声录音 C（脚步/相框异变细节）"
+      }
+    },
+    "paper_rustle": {
+      "file": "paper_rustle.flac",
+      "lufs": -18,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 1.6,
+      "meta": {
+        "title": "rustling paper.wav",
+        "author": "keweldog",
+        "license": "CC0",
+        "freesound_id": 181774,
+        "source_page_url": "https://freesound.org/people/keweldog/sounds/181774/",
+        "trim": "0.5s + 1.6s",
+        "use": "真实纸张摩擦沙沙声录音（翻纸/纸钱飘落）"
+      }
+    },
+    "gasp_breath": {
+      "file": "gasp_breath.flac",
+      "lufs": -17,
+      "fade": true,
+      "fadeIn": 0.03,
+      "fadeOut": 0.25,
+      "dur": 1.3,
+      "meta": {
+        "title": "Gasps01",
+        "author": "falcospizaetus",
+        "license": "CC0",
+        "freesound_id": 489916,
+        "source_page_url": "https://freesound.org/people/falcospizaetus/sounds/489916/",
+        "trim": "0.82s + 1.3s（截取单次惊吸气）",
+        "use": "真实短促惊吸一口气声录音（窥视缩回/黑暗惊吓）"
+      }
+    },
+    "step_concrete_1": {
+      "file": "step_concrete_1.wav",
+      "lufs": -16,
+      "fade": false,
+      "fadeIn": 0.005,
+      "fadeOut": 0.06,
+      "dur": 0.34,
+      "meta": {
+        "title": "Freesound - Footsteps on concrete by florianreichelt",
+        "author": "florianreichelt",
+        "license": "CC0",
+        "freesound_id": 459964,
+        "source_page_url": "https://freesound.org/people/florianreichelt/sounds/459964/",
+        "trim": "从 #459964 0.10s 处截取单步 0.34s",
+        "use": "真实水泥地单步声 1（玩家脚步/暗处脚步）",
+        "source_hq_preview_url": null
+      }
+    },
+    "step_concrete_2": {
+      "file": "step_concrete_2.wav",
+      "lufs": -16,
+      "fade": false,
+      "fadeIn": 0.005,
+      "fadeOut": 0.06,
+      "dur": 0.34,
+      "meta": {
+        "title": "Freesound - Footsteps on concrete by florianreichelt",
+        "author": "florianreichelt",
+        "license": "CC0",
+        "freesound_id": 459964,
+        "source_page_url": "https://freesound.org/people/florianreichelt/sounds/459964/",
+        "trim": "从 #459964 0.78s 处截取单步 0.34s",
+        "use": "真实水泥地单步声 2（玩家脚步/暗处脚步）",
+        "source_hq_preview_url": null
+      }
+    },
+    "step_concrete_3": {
+      "file": "step_concrete_3.wav",
+      "lufs": -16,
+      "fade": false,
+      "fadeIn": 0.005,
+      "fadeOut": 0.06,
+      "dur": 0.34,
+      "meta": {
+        "title": "Freesound - Footsteps on concrete by florianreichelt",
+        "author": "florianreichelt",
+        "license": "CC0",
+        "freesound_id": 459964,
+        "source_page_url": "https://freesound.org/people/florianreichelt/sounds/459964/",
+        "trim": "从 #459964 2.14s 处截取单步 0.34s",
+        "use": "真实水泥地单步声 3（玩家脚步/暗处脚步）",
+        "source_hq_preview_url": null
+      }
+    }
+  }
+}

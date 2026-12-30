@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeRng } from './constants3.js';
 import { buildEntityModel } from './entityModel.js';
 import { pushOutAABB, resolveDynCapsules } from './player.js';
-import { resolveDoorCollisions, interactDoor } from './doors.js';
+import { resolveDoorCollisions, interactDoor, doorSweepClear } from './doors.js';
 
 export const ENTITY_CHASE_SPEED = 4.6;      // EXACT match to player run speed (player.js stepWalk run speed = 4.6)
 export const ENTITY_SEARCH_SPEED = 2.25;
@@ -82,15 +82,16 @@ export function createEntitySystem(ctx) {
 
   function openNearbyUnlockedDoors() {
     for (const d of ctx.doors) {
-      if (d.locked || d.open || d.isBackroomsPortal) continue;
-      if (Math.abs(d.hy - pos.y) > 2.1) continue;
+      if (d.locked || d.open || d.isBackroomsPortal || d.portalBackRef) continue;
+      if (Math.abs(d.hy - pos.y) > 1.2) continue; // same floor only (3.0m story height -> 2.1m used to push doors on half-level landings above/below)
       const ex = d.hx + d.width * Math.cos(d.closedRotY), ez = d.hz - d.width * Math.sin(d.closedRotY);
       const mx = (d.hx + ex) / 2, mz = (d.hz + ez) / 2;
       if (Math.hypot(mx - pos.x, mz - pos.z) < 1.35) {
+        if (!doorSweepClear(ctx, d, d.openDelta, { checkPlayer: false })) continue; // never push a leaf into a wall or furniture
         d.open = true;
-        d.everOpened = d.everOpened || false; // do NOT mark player's everOpened? entity opened unlocked interior doors; entry doors never locked here
+        d.everOpened = d.everOpened || false;
         if (d.isGate || d.unitGate) d.everOpened = true;
-        d.targetAngle = d.openDelta || d.mag || 1.5;
+        d.targetAngle = d.openDelta || d.mag || 1.45;
         d.autoTimer = 0;
         d.keepOpen = d.unitGate ? true : false;
         if (ctx.audio) ctx.audio.doorSwing(new THREE.Vector3(d.hx, d.hy + 1, d.hz), true, false);
@@ -317,7 +318,7 @@ export function createEntitySystem(ctx) {
     state.gaveUpAt = g ? g.playTime : 0;
     state.gaveUpReason = reason;
     if (g) {
-      state.searchCooldownRemaining = 34 + rng.next() * 14; // next search in 34-48s of dark
+      state.searchCooldownRemaining = 26 + rng.next() * 12; // next search in 26-38s of dark (sustained pressure)
       if (reason === 'hide_60s') {
         if (g.hide) g.hide.safeUntil = g.playTime + 300;
         g.safeUntil = g.playTime + 300;
@@ -342,17 +343,19 @@ export function createEntitySystem(ctx) {
       ctx.audio.playClip('door_slam_heavy', { pos: { x: player.pos.x, y: player.pos.y + 1.3, z: player.pos.z }, volume: 1.0, refDist: 2.5, rolloff: 1.0, tag: 'caught_slam', priority: true });
       ctx.audio.playClip('laugh_evil', { pos: { x: player.pos.x + 0.4, y: player.pos.y + 1.4, z: player.pos.z + 0.4 }, volume: 0.95, rate: 1.05, tag: 'caught_laugh', priority: true });
     }
-    if (kind === 'dark_hide') {
+    if (kind === 'dark_hide' || kind === 'dark_chase') {
       if (ctx.hideMgr && g.hide && g.hide.inCabinet) ctx.hideMgr.exit('entity_found');
-      ctx.notify('［快跑。］', 3.0, true);
       giveUp('caught_player');
-      state.searchCooldownRemaining = 45; // cooldown after catching so player gets a real chance to flee
-      return;
-    }
-    if (kind === 'dark_chase') {
+      // Real consequence: dragged into a "non-existent room" maze punishment (keeps all keys & batteries).
+      const sentToMaze = ctx.backrooms3 && ctx.backrooms3.startPunishment ? ctx.backrooms3.startPunishment(kind) : false;
+      if (sentToMaze) {
+        state.searchCooldownRemaining = 55; // entity does not camp stairwell upon return
+        ctx.fireHook('entityCaughtPlayer', { kind, caughtCount: state.caughtCount, punishment: 'maze' });
+        return;
+      }
+      // Fallback safety if backrooms unavailable: keep brief escape window
       ctx.notify('［快跑。］', 2.8, true);
-      giveUp('caught_player');
-      state.searchCooldownRemaining = 40;
+      state.searchCooldownRemaining = 45;
       return;
     }
     if (kind === 'finale') {

@@ -18,6 +18,25 @@ function locLabel(aptIndex) {
 export const BATTERY_SECONDS_INITIAL = 15 * 60;
 export const BATTERY_SECONDS_PER_CELL = 6 * 60;
 export const BATTERY_MAX_SECONDS = 1e9;
+// Each lit room lamp near the player multiplies sound-lamp lifetime burn rate (encourages turning room lights off).
+export const ROOM_LAMP_ACCEL_PER_LAMP = 0.45;
+
+// Perceptible sound-lamp aging curve: piecewise-smooth mapping from remaining life fraction (1 -> 0) to brightness factor.
+// Noticeably dimmer in the middle of life and very dim in the last quarter, while strictly hitting 0 at life end.
+export function agedLampBrightness(lifeFrac) {
+  const f = Math.max(0, Math.min(1, lifeFrac));
+  if (f <= 0) return 0;
+  const pts = [[0, 0], [0.1, 0.13], [0.25, 0.31], [0.5, 0.62], [0.75, 0.86], [1, 1]];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+    if (f <= x1) {
+      const t = (f - x0) / (x1 - x0);
+      const s = t * t * (3 - 2 * t); // smoothstep per segment (no kinks)
+      return y0 + (y1 - y0) * s;
+    }
+  }
+  return 1;
+}
 
 export function initGameplay(ctx, player, deps = {}) {
   const M = ctx.materials, B = ctx.batch, W = ctx.world, mgr = ctx.interact;
@@ -37,10 +56,19 @@ export function initGameplay(ctx, player, deps = {}) {
     batteriesCollected: 0,
     reloadTimer: 0,
     autoReloadsDone: 0,
-    soundLampMaxLife: 30 * 60, // 30 minutes sound lamp aging
-    soundLampBrightness: 1.0,  // effective brightness multiplier (0 during fullDark or after 30min)
-    rawLampBrightness: 1.0,    // aging factor alone (1 -> 0 over 30 min)
+    soundLampMaxLife: 30 * 60, // 30 minutes sound lamp life budget (consumed faster when room lamps are left on)
+    soundLampBrightness: 1.0,  // effective sound-lamp brightness multiplier (equals rawLampBrightness; 0 when life exhausted)
+    rawLampBrightness: 1.0,    // aged brightness factor mapped from remaining sound-lamp life
+    lampLifeFrac: 1.0,         // remaining sound-lamp life fraction (1 -> 0)
+    lampLifeRemaining: 30 * 60,// remaining life in effective life-seconds
+    lampLifeUsed: 0,           // accumulated life-seconds consumed (can exceed real playTime via room-lamp acceleration)
+    lampDrainMultiplier: 1.0,  // current sound-lamp life consumption rate multiplier (1.0 idle, >1 with lit room lamps nearby)
+    litRoomLampsNear: 0,
+    roomLampAccelPerLamp: ROOM_LAMP_ACCEL_PER_LAMP,
+    lampStage: 0,
     lampDeadNotified: false,
+    darkDread: 0,              // 0..1 sustained pressure value during fullDark (drives fog, audio bed, vignette)
+    punishment: null,          // active maze punishment state (owned by backrooms3.startPunishment)
     fullDark: false,
     fullDarkCandidateTime: 0,
     fullDarkHoldTime: 0,
@@ -82,12 +110,26 @@ export function initGameplay(ctx, player, deps = {}) {
   ctx.game = game;
 
   let _playTime = 0;
+  let _lampLifeUsed = 0;
+  function syncSoundLampLife() {
+    const frac = Math.max(0, Math.min(1, 1 - _lampLifeUsed / game.soundLampMaxLife));
+    game.lampLifeFrac = frac;
+    game.lampLifeRemaining = Math.max(0, game.soundLampMaxLife - _lampLifeUsed);
+    game.lampLifeUsed = _lampLifeUsed;
+    game.rawLampBrightness = agedLampBrightness(frac);
+    // Clap lights sound lamps whenever sound-lamp life remains (decoupled from flashlight toggle & fullDark latch).
+    game.soundLampBrightness = game.rawLampBrightness > 0.001 ? game.rawLampBrightness : 0;
+  }
+  game.syncSoundLampLife = syncSoundLampLife;
+  game.setLampLifeUsed = (sec) => { _lampLifeUsed = Math.max(0, Number(sec) || 0); syncSoundLampLife(); };
+
   Object.defineProperty(game, 'playTime', {
     get() { return _playTime; },
     set(v) {
       _playTime = Math.max(0, v);
-      this.rawLampBrightness = Math.max(0, Math.min(1, 1 - _playTime / this.soundLampMaxLife));
-      if (!this.fullDark) this.soundLampBrightness = this.rawLampBrightness;
+      // External direct assignment (debug / tests) keeps legacy behavior: setting playTime also sets life consumed.
+      _lampLifeUsed = _playTime;
+      syncSoundLampLife();
     }
   });
 
@@ -510,9 +552,17 @@ export function initGameplay(ctx, player, deps = {}) {
     game.fullDarkEnterCount++;
     game.fullDarkCandidateTime = 0;
     game.soundLampBrightness = 0;
+    game.darkDread = 0;
+    // Complete darkness punishment: room lamps trip/cut out as well (player must switch them back on after escaping).
+    for (const l of (ctx.roomLamps || [])) l.roomOn = false;
+    for (const l of ctx.lamps) { if (l.kind === 'sound') l.timer = 0; }
+    if (ctx.audio) {
+      ctx.audio.switchClick(false);
+      ctx.audio.playClip('metal_hit', { pos: { x: player.pos.x, y: player.pos.y + 1.4, z: player.pos.z }, volume: 0.42, rate: 0.62, tag: 'dark_power_cut', priority: true });
+    }
     const banner = document.getElementById('darkBanner');
-    if (banner) banner.style.display = 'block';
-    ctx.notify('手电没电了。', 3.2, true);
+    if (banner) { banner.textContent = '彻底黑暗 · 手电与声控灯皆不可用'; banner.style.display = 'block'; }
+    ctx.notify('手电没电，声控灯也彻底老化熄灭了。', 3.6, true);
     const info = { playTime: game.playTime, pos: { x: player.pos.x, y: player.pos.y, z: player.pos.z }, enterCount: game.fullDarkEnterCount };
     if (ctx.fireHook) ctx.fireHook('fullDarkEnter', info);
     window.dispatchEvent(new CustomEvent('rain-fulldark', { detail: { phase: 'enter', ...info } }));
@@ -523,6 +573,8 @@ export function initGameplay(ctx, player, deps = {}) {
     game.fullDarkHoldTime = 0;
     game.fullDarkCandidateTime = 0;
     game.fullDarkExitCount++;
+    game.darkDread = 0;
+    syncSoundLampLife();
     const banner = document.getElementById('darkBanner');
     if (banner) banner.style.display = 'none';
     const info = { reason, playTime: game.playTime, pos: { x: player.pos.x, y: player.pos.y, z: player.pos.z } };
@@ -667,7 +719,8 @@ export function initGameplay(ctx, player, deps = {}) {
         '<div>累计拍手：<b>' + game.clapCount + '</b> 次</div>' +
         '<div>躲藏柜成功避过：<b>' + (game.hide ? game.hide.completedCount : 0) + '</b> 次 · 钥匙被它拿走：<b>' + game.stolenKeyCount + '</b> 次</div>' +
         '<div>盖革探测仪：<b>' + (game.inventory.detector ? '已找到（G 开关）' : '未找到（可选道具）') + '</b></div>' +
-        '<div>声控灯剩余寿命：<b>' + (game.rawLampBrightness <= 0 ? '已彻底熄灭' : Math.round(game.rawLampBrightness * 100) + '%（剩余约 ' + fmtTime(game.playTime < game.soundLampMaxLife ? game.soundLampMaxLife - game.playTime : 0) + '）') + '</b></div>' +
+        '<div>声控灯剩余寿命：<b>' + (game.rawLampBrightness <= 0 ? '已彻底熄灭' : Math.round(game.lampLifeFrac * 100) + '%（有效寿命剩余约 ' + fmtTime(game.lampLifeRemaining) + '，当前消耗倍率 ×' + game.lampDrainMultiplier.toFixed(2) + '）') + '</b></div>' +
+        '<div>被抓惩罚次数：<b>' + (game.caughtPunishCount || 0) + '</b></div>' +
         '</details><details><summary>素材来源与许可（共 ' + (Object.keys(IMAGE_CREDITS).length + Object.keys(AUDIO_CREDITS).length) + ' 项）</summary>' +
           '<div style="margin:6px 0">六类灵异图像：跳杀图与实体贴图为本项目原创生成；光影双画面与挂画凝视来自 CMA 开放获取画作（CC0）；后室/异空间材质来自 Poly Haven（CC0）；全部音频为 Freesound CC0 真实录音（HRTF 空间声像 + 统一混响）。</div>' +
           '<ul style="margin:4px 0;padding-left:16px;max-height:150px;overflow-y:auto">' + imgRows + '</ul>' +
@@ -737,6 +790,10 @@ export function initGameplay(ctx, player, deps = {}) {
   // ---------------- Objective & HUD updates ----------------
   function updateObjective() {
     if (game.escaped) { game.objectiveText = '你已经逃出了老楼！'; return; }
+    if (game.punishment && game.punishment.active) {
+      game.objectiveText = '你被抓进了一间不存在的房子。跟着远处隐约传来的敲门声，走出这片迷宫，推开绿色铁门回到老楼。';
+      return;
+    }
     if (game.phase === 'finale' || game.keysHeld.has('key-gate')) {
       const fin = ctx.finale3 ? ctx.finale3.getState() : {};
       if (fin.countdown > 0 && !fin.chaseStarted) game.objectiveText = '全院冒红光！趁它还在楼上（' + Math.ceil(fin.countdown) + ' 秒），立刻往楼下跑：楼梯 → 1F 单元门 → 院子南墙铁大门！';
@@ -805,15 +862,18 @@ export function initGameplay(ctx, player, deps = {}) {
     if (batState) batState.textContent = player.flashOn ? '手电照明中' : (game.batterySeconds <= 0 ? '电量耗尽！' : '手电已关（省电）');
     if (spareText) spareText.textContent = '备用 ×' + game.spareBatteries + ' · R 换电 +6分';
 
-    const rawPct = Math.max(0, Math.min(100, game.rawLampBrightness * 100));
+    const lifePct = Math.max(0, Math.min(100, game.lampLifeFrac * 100));
     if (lampFill) {
-      lampFill.style.width = rawPct + '%';
-      lampFill.style.background = rawPct < 20 ? '#b44336' : '#b98d4f';
+      lampFill.style.width = lifePct + '%';
+      lampFill.style.background = game.lampDrainMultiplier > 1.01 ? '#d97738' : (lifePct < 20 ? '#b44336' : '#b98d4f');
     }
     if (lampLifeText) {
+      const f = game.lampLifeFrac;
+      const stage = game.rawLampBrightness <= 0 ? '' : (f > 0.75 ? '稳定' : (f > 0.5 ? '渐暗发黄' : (f > 0.2 ? '昏暗闪烁' : '濒临熄灭')));
       lampLifeText.textContent = game.rawLampBrightness <= 0
         ? '声控灯已彻底老化熄灭'
-        : '声控灯剩余亮度 ' + Math.round(rawPct) + '% · 寿命 ' + fmtTime(game.soundLampMaxLife - game.playTime);
+        : '声控灯寿命 ' + Math.round(lifePct) + '%（' + stage + '）· ' + fmtTime(game.lampLifeRemaining) +
+          (game.lampDrainMultiplier > 1.01 ? ' · 房间灯加速 ×' + game.lampDrainMultiplier.toFixed(2) : '');
     }
 
     if (roomProg) {
@@ -843,14 +903,31 @@ export function initGameplay(ctx, player, deps = {}) {
   function stepGameplay(dt) {
     if (game.modalOpen) { game._hudTimer = 0; return; } // pause timers while reading notes/journal/victory modal
     game._hudTimer = Math.max(0, (game._hudTimer || 0) - dt);
-    game.playTime = _playTime + dt;
+    _playTime += dt;
 
-    // 30-minute sound lamp aging: linear decay to 0 at 1800s
-    game.rawLampBrightness = Math.max(0, Math.min(1, 1 - game.playTime / game.soundLampMaxLife));
-    game.soundLampBrightness = (game.fullDark || game.rawLampBrightness <= 0.001) ? 0 : game.rawLampBrightness;
+    // Sound-lamp lifetime consumption: base rate 1.0x (30 min budget), accelerated by nearby room lamps left ON.
+    let litNear = 0;
+    if (!game.fullDark) {
+      for (const l of (ctx.roomLamps || [])) {
+        if (!l.roomOn) continue;
+        if (Math.abs(l.pos.y - player.pos.y) < 3.4 && Math.hypot(l.pos.x - player.pos.x, l.pos.z - player.pos.z) < 12.5) litNear++;
+      }
+    }
+    game.litRoomLampsNear = litNear;
+    game.lampDrainMultiplier = 1 + game.roomLampAccelPerLamp * Math.min(4, litNear);
+    _lampLifeUsed += dt * game.lampDrainMultiplier;
+    syncSoundLampLife();
+    if (game.lampDrainMultiplier > 1.01) {
+      if (!game._drainFastNotifiedAt || game.playTime - game._drainFastNotifiedAt > 90) {
+        game._drainFastNotifiedAt = game.playTime;
+        ctx.notify('［房间灯开着，声控灯老化在加快——记得随手关灯］', 3.0);
+      }
+    }
     if (game.rawLampBrightness <= 0.001 && !game.lampDeadNotified) {
       game.lampDeadNotified = true;
-      ctx.notify('声控灯坏了。', 3.0);
+      ctx.notify('声控灯彻底老化了。', 3.0);
+    } else if (game.rawLampBrightness > 0.001) {
+      game.lampDeadNotified = false;
     }
 
     // Battery auto-reload timer after battery depletion
@@ -891,10 +968,12 @@ export function initGameplay(ctx, player, deps = {}) {
       }
     }
 
-    // Full-dark state machine (debounced entry + latched stable maintenance)
+    // Full-dark (darkness punishment) state machine:
+    // Enter ONLY when BOTH flashlight has no usable power (off, 0 charge, 0 spare cells, not reloading) AND sound-lamp life limit is exhausted.
     if (!game.fullDark) {
-      // True blackout ONLY when flashlight off AND charge exhausted AND no spare batteries (turning F off with charge left must NOT trigger fullDark!)
-      const candidate = !player.flashOn && game.batterySeconds <= 0 && game.spareBatteries === 0 && game.reloadTimer <= 0;
+      const flashDead = !player.flashOn && game.batterySeconds <= 0 && game.spareBatteries === 0 && game.reloadTimer <= 0;
+      const lampLifeOut = game.rawLampBrightness <= 0.001;
+      const candidate = flashDead && lampLifeOut;
       if (candidate) {
         game.fullDarkCandidateTime += dt;
         if (game.fullDarkCandidateTime >= 0.6) enterFullDark();
@@ -904,7 +983,11 @@ export function initGameplay(ctx, player, deps = {}) {
     } else {
       game.fullDarkHoldTime += dt;
       game.fullDarkTotalTime += dt;
-      game.soundLampBrightness = 0; // in full darkness ONLY lightning illuminates scene
+      game.soundLampBrightness = 0;
+      // Sustained dread pressure grows with time spent in complete darkness and spikes while chased
+      const chaseBoost = (ctx.entity3 && ctx.entity3.state && ctx.entity3.state.state === 'chasing') ? 0.35 : 0;
+      const targetDread = Math.min(1, 0.25 + game.fullDarkHoldTime / 80 + chaseBoost);
+      game.darkDread += (targetDread - game.darkDread) * Math.min(1, dt * 0.5);
       if (ctx.fireHook) ctx.fireHook('fullDarkTick', dt, game.fullDarkHoldTime, { x: player.pos.x, y: player.pos.y, z: player.pos.z });
       // Exit when player turns flashlight on OR finds a spare battery (no longer has zero batteries) after min hold 1.5s
       const canExit = (player.flashOn && game.batterySeconds > 0) || game.spareBatteries > 0;

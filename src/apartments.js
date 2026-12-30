@@ -196,7 +196,7 @@ export function buildApartment(ctx, k, side) {
   placeDoorOnWall(ctx, {
     id: `entry-${k}-${side}`,
     axis: 'z', fixed: X(-2.1), c: 1.1, w: 0.92, y: y0,
-    hingeSide: 'start', swingDir: side < 0 ? 'W' : 'E', openMag: 2.7,
+    hingeSide: 'start', swingDir: side < 0 ? 'W' : 'E', openMag: 1.5,
     initialFrac: spec.openFrac,
     matKey: spec.mat, locked: spec.locked, lockText: spec.lockText,
     label: spec.label || `${spec.num}室防盗门`, peephole: true,

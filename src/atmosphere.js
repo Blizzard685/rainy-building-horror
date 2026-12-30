@@ -6,8 +6,9 @@ export function createLampFactory(ctx) {
   ctx.lamps = [];
   const darkBulbGeo = new THREE.SphereGeometry(0.036, 8, 6);
 
-  // STRICT RULE: Only 'sound' lamps are ever registered into ctx.lamps (and thus into any Three.js light pool).
-  // All other addLamp calls draw unlit physical fixture geometry only — zero light, zero glow, zero halo.
+  // Lamp registry: 'sound' = public/stairwell sound-activated lamps (clap to light); 'room' = persistent indoor room lamps (wall switch, stays on).
+  // Both live in ctx.lamps and share the fixed pooled Three.js lights (10 Point + 2 Spot) — NO new Three.js Light objects are created.
+  ctx.roomLamps = [];
   ctx.addLamp = function (opts) {
     const pos = new THREE.Vector3(opts.pos[0], opts.pos[1], opts.pos[2]);
     const B = ctx.batch;
@@ -40,7 +41,8 @@ export function createLampFactory(ctx) {
       }
     }
 
-    if (opts.kind !== 'sound') {
+    const isRoomLamp = opts.kind === 'room';
+    if (opts.kind !== 'sound' && !isRoomLamp) {
       // Draw a dark unlit glass bulb so fixture looks complete under flashlight, but register NO light
       if (!isTube && opts.bulb !== false) {
         B.addGeometry('plasticBlack', darkBulbGeo.clone().translate(pos.x, pos.y, pos.z));
@@ -48,29 +50,66 @@ export function createLampFactory(ctx) {
       return null;
     }
 
-    const color = new THREE.Color(opts.color || 0xffb45e);
+    const color = new THREE.Color(opts.color || (isRoomLamp ? 0xffc478 : 0xffb45e));
     const lamp = {
       pos, color, baseColor: color.clone(),
       bulb: true,
-      baseIntensity: opts.intensity ?? 1.15,
-      distance: opts.distance ?? 8.5,
-      kind: 'sound', zone: opts.zone || 'stairwell',
-      level: 0, timer: 0, seed: Math.random() * 100, // DEFAULT OFF ALWAYS
+      baseIntensity: opts.intensity ?? (isRoomLamp ? 1.3 : 1.15),
+      distance: opts.distance ?? (isRoomLamp ? 13.5 : 8.5),
+      kind: isRoomLamp ? 'room' : 'sound', zone: opts.zone || 'stairwell',
+      level: 0, timer: 0, litDur: 5.5, _startTimer: 5.5, seed: Math.random() * 100, // sound lamps DEFAULT OFF ALWAYS
+      roomOn: !!opts.roomOn,
+      groupKey: opts.groupKey || (isRoomLamp ? `room-${opts.aptIndex ?? 'x'}-${opts.roomId || ctx.lamps.length}` : ''),
+      roomId: opts.roomId || null, aptIndex: opts.aptIndex ?? null,
       isTube: false, shade: !!opts.shade,
       spotEligible: !opts.wallMount && !opts.noCeilingCord && opts.bulb !== false,
       streetBulb: false,
       baseScale: 1.0
     };
     ctx.lamps.push(lamp);
+    if (isRoomLamp) ctx.roomLamps.push(lamp);
     return lamp;
   };
 
-  // Sound propagation triggers sound-activated lamps (they extinguish automatically after ~5s)
+  // Toggle persistent room lamp(s) belonging to the same room group (controlled by a wall switch)
+  ctx.setRoomLampOn = function (lampOrGroupKey, on) {
+    const key = typeof lampOrGroupKey === 'string' ? lampOrGroupKey : (lampOrGroupKey && lampOrGroupKey.groupKey);
+    if (!key) return false;
+    const g = ctx.game;
+    if (on && g && g.fullDark) return false; // room lamps cut out during full dark punishment
+    let changed = false;
+    for (const l of ctx.roomLamps) {
+      if (l.groupKey === key) { l.roomOn = !!on; changed = true; }
+    }
+    return changed;
+  };
+
+  ctx.toggleRoomLamp = function (lampOrGroupKey) {
+    const key = typeof lampOrGroupKey === 'string' ? lampOrGroupKey : (lampOrGroupKey && lampOrGroupKey.groupKey);
+    const peer = ctx.roomLamps.find(l => l.groupKey === key);
+    if (!peer) return false;
+    if (ctx.game && ctx.game.fullDark) {
+      if (ctx.audio) ctx.audio.switchClick(false);
+      ctx.notify('［没电，房间灯怎么按都不亮］', 2.0);
+      return false;
+    }
+    const next = !peer.roomOn;
+    ctx.setRoomLampOn(key, next);
+    if (ctx.audio) ctx.audio.switchClick(false);
+    if (ctx.audio && peer.pos) ctx.audio.relayClick(peer.pos, next);
+    return next;
+  };
+
+  // Sound-activated lamp trigger: clap lights sound lamps whenever sound-lamp life remains (independent of flashlight on/off or fullDark).
   ctx.triggerSoundLamp = function (lamp, dur = 5.2) {
     const g = ctx.game;
-    if (g && (g.soundLampBrightness <= 0.001 || g.fullDark)) return false;
+    if (lamp.kind !== 'sound') return false;
+    const lifeLeft = g ? (g.rawLampBrightness !== undefined ? g.rawLampBrightness : g.soundLampBrightness) : 1;
+    if (lifeLeft <= 0.001) return false;
     const wasOff = lamp.timer <= 0.05;
     lamp.timer = Math.max(lamp.timer, dur);
+    lamp.litDur = lamp.timer;
+    lamp._startTimer = lamp.timer;
     if (wasOff && ctx.audio) {
       const p = ctx.playerPos;
       if (!p || lamp.pos.distanceTo(p) < 14) ctx.audio.relayClick(lamp.pos, true);
@@ -90,7 +129,7 @@ export function createLampFactory(ctx) {
     const g = ctx.game;
     const radius = 3.0 + strength * 3.0; // ~7m hearing radius
     let litCount = 0;
-    const canLight = !(g && (g.soundLampBrightness <= 0.001 || g.fullDark));
+    const canLight = !(g && g.rawLampBrightness <= 0.001);
     if (canLight) {
       for (const lamp of ctx.lamps) {
         if (lamp.kind !== 'sound') continue;
@@ -693,10 +732,11 @@ export class AtmosphereDirector {
     }
     if (inBackrooms) {
       this.scene.fog.color.setHex(0x0d0b06);
-      this.scene.fog.density = 0.045;
+      this.scene.fog.density = 0.045 + (this.ctx.game && this.ctx.game.punishment && this.ctx.game.punishment.active ? 0.012 : 0);
     } else {
       this.scene.fog.color.copy(this.baseFogColor).lerp(this.flashFogColor, Math.min(0.32, env * 0.28));
-      this.scene.fog.density = 0.018 - env * 0.003;
+      const darkDread = (this.ctx.game && this.ctx.game.fullDark) ? (this.ctx.game.darkDread || 0) : 0;
+      this.scene.fog.density = (0.018 - env * 0.003) + darkDread * 0.022;
     }
     if (this.skyGlow) {
       this.skyGlow.visible = env > 0.01;
@@ -775,14 +815,18 @@ export class AtmosphereDirector {
     this.finaleRed = !!on;
     for (const l of this.ctx.lamps) {
       l.finaleRed = !!on;
-      if (on) { l.timer = 999999; l.level = Math.max(l.level, 0.8); }
-      else { l.timer = 0; l.level = 0; }
+      if (on) { if (l.kind === 'sound') l.timer = 999999; l.level = Math.max(l.level, 0.8); }
+      else if (l.kind === 'sound') { l.timer = 0; l.level = 0; }
     }
   }
 
   _updateLamps(dt, t, indoorFactor) {
     const pPos = this.ctx.playerPos || this.camera.position;
-    const decayB = this.ctx.game ? (this.ctx.game.fullDark ? 0 : this.ctx.game.soundLampBrightness) : 1;
+    const g = this.ctx.game;
+    // Sound lamps are governed purely by remaining sound-lamp life (not by fullDark latch or flashlight toggle).
+    const decayB = g ? Math.max(0, Math.min(1, g.soundLampBrightness !== undefined ? g.soundLampBrightness : 1)) : 1;
+    const drainMul = g && g.lampDrainMultiplier ? Math.max(1, g.lampDrainMultiplier) : 1;
+    const warmShift = new THREE.Color(0xff8428);
     for (const l of this.ctx.lamps) {
       if (l.finaleRed) {
         const flick = 0.88 + 0.09 * Math.sin(t * 7.3 + l.seed) + 0.03 * Math.sin(t * 31 + l.seed * 3);
@@ -790,15 +834,30 @@ export class AtmosphereDirector {
         l._clickPlayed = false;
         continue;
       }
-      // Round 3: NO proximity trigger; sound lamps light ONLY from player clap (Q)
+      if (l.kind === 'room') {
+        // Persistent indoor lamp: stays on until switched off (or forced off during fullDark). Smooth filament ramp.
+        const want = (l.roomOn && !(g && g.fullDark)) ? 1 : 0;
+        const rate = want > l.level ? 6.0 : 8.0;
+        l.level += (want - l.level) * Math.min(1, dt * rate);
+        if (want === 0 && l.level < 0.004) l.level = 0;
+        if (want === 1 && l.level > 0.996) l.level = 1;
+        continue;
+      }
+
+      // Sound lamps: NO proximity trigger; light ONLY from player clap (Q) while sound-lamp life remains.
       if (decayB <= 0.001) l.timer = 0;
       if (l.timer > 0) {
-        l.timer -= dt;
-        let flick = 1.0;
-        if (decayB < 0.4) flick = 1.0 + (0.4 - decayB) * 2.2 * Math.sin(t * 39 + l.seed * 13) * Math.cos(t * 11 + l.seed); // aged lamps flicker perceptibly
-        const baseLv = l.timer < 0.7 ? Math.max(0.01, (l.timer / 0.7) * 0.96) : 0.96 + 0.02 * Math.sin(t * 17 + l.seed);
+        l.timer = Math.max(0, l.timer - dt * drainMul); // room lamps left on also accelerate active sound-lamp burn-down
+        const frac = Math.max(0, Math.min(1, l.timer / Math.max(0.5, l._startTimer || l.litDur || 5.5)));
+        // Continuous, clearly visible dimming across the ENTIRE clap-lit duration (no flat plateau until last 0.7s)
+        const baseLv = Math.pow(frac, 0.85);
+        // Aging flicker grows progressively as lamp life decays (visible from early on, strong near end-of-life)
+        const age = 1 - decayB;
+        const s1 = Math.sin(t * 31 + l.seed * 13) * Math.cos(t * 9.3 + l.seed);
+        const stutter = Math.max(0, s1 - (0.72 - age * 0.45)) * (0.9 + age * 3.5);
+        const flick = Math.max(0.15, (1 - age * 0.12 * (1 + Math.sin(t * 17 + l.seed))) - stutter);
         const target = Math.max(0, baseLv * decayB * flick);
-        l.level += (target - l.level) * Math.min(1, dt * 13);
+        l.level += (target - l.level) * Math.min(1, dt * 16);
         l._clickPlayed = false;
       } else {
         if (l.level > 0.06 && !l._clickPlayed) {
@@ -807,25 +866,31 @@ export class AtmosphereDirector {
             this.ctx.audio && this.ctx.audio.relayClick(l.pos, false);
           }
         }
-        l.level += (0 - l.level) * Math.min(1, dt * 24);
+        l.level += (0 - l.level) * Math.min(1, dt * 22);
         if (l.level < 0.004) l.level = 0;
       }
     }
 
-    // Update bulb instance colors & halo colors (strictly scaled by 30-min decay & full-dark factor)
-    const cTmp = new THREE.Color();
+    // Update bulb instance colors & halo colors (l.level already incorporates life decay & fade -> never double-multiply decayB)
+    const cTmp = new THREE.Color(), colTmp = new THREE.Color();
     this.bulbLamps.forEach((l, i) => {
-      const effB = l.finaleRed ? 1 : decayB;
-      const glow = l.level * effB;
+      const glow = l.level;
       if (glow < 0.01) {
         cTmp.setRGB(0.012, 0.014, 0.017);
       } else if (l.finaleRed) {
         cTmp.setRGB(4.2 * glow, 0.24 * glow, 0.12 * glow);
+      } else if (l.kind === 'sound') {
+        // Aged sound lamps shift warmer/dingier (yellow-orange) so cross-clap decay is perceptible too
+        const ageK = Math.min(0.8, (1 - decayB) * 0.95);
+        colTmp.copy(l.baseColor).lerp(warmShift, ageK);
+        const hdr = 2.6 * glow;
+        cTmp.setRGB(colTmp.r * hdr + glow * 0.22, colTmp.g * hdr + glow * 0.16, colTmp.b * hdr + glow * 0.08);
       } else {
-        const hdr = 3.4 * glow;
-        cTmp.setRGB(l.color.r * hdr + glow * 0.3, l.color.g * hdr + glow * 0.22, l.color.b * hdr + glow * 0.12);
+        const hdr = 2.6 * glow;
+        cTmp.setRGB(l.baseColor.r * hdr + glow * 0.25, l.baseColor.g * hdr + glow * 0.18, l.baseColor.b * hdr + glow * 0.1);
       }
       this.bulbInst.setColorAt(i, cTmp);
+      l._curColR = cTmp.r; l._curColG = cTmp.g; l._curColB = cTmp.b;
     });
     if (this.bulbInst.instanceColor) this.bulbInst.instanceColor.needsUpdate = true;
 
@@ -837,10 +902,13 @@ export class AtmosphereDirector {
         this.haloCol[i * 3 + 1] = 0.07 * haloK;
         this.haloCol[i * 3 + 2] = 0.04 * haloK;
       } else {
-        const haloK = 0.2 * l.level * decayB;
-        this.haloCol[i * 3] = l.color.r * haloK;
-        this.haloCol[i * 3 + 1] = l.color.g * haloK;
-        this.haloCol[i * 3 + 2] = l.color.b * haloK;
+        const haloK = 0.2 * l.level;
+        // Use light source color (not bulb HDR basic color) for soft halo, tinted by aging for sound lamps
+        if (l.kind === 'sound') colTmp.copy(l.baseColor).lerp(warmShift, Math.min(0.8, (1 - decayB) * 0.95));
+        else colTmp.copy(l.baseColor);
+        this.haloCol[i * 3] = colTmp.r * haloK;
+        this.haloCol[i * 3 + 1] = colTmp.g * haloK;
+        this.haloCol[i * 3 + 2] = colTmp.b * haloK;
       }
     }
     this.haloColAttr.needsUpdate = true;
@@ -850,8 +918,8 @@ export class AtmosphereDirector {
     const camP = this.camera.position;
     const cands = [];
     for (const l of this.ctx.lamps) {
-      // HARD GUARANTEE: only lit sound-activated lamps can ever enter light pools
-      if (l.kind !== 'sound' || l.level < 0.03) continue;
+      // Only lit sound-activated lamps and lit persistent room lamps share the fixed light pool
+      if ((l.kind !== 'sound' && l.kind !== 'room') || l.level < 0.03) continue;
       const dx = l.pos.x - camP.x, dy = l.pos.y - camP.y, dz = l.pos.z - camP.z;
       const d2 = dx * dx + dy * dy + dz * dz;
       const maxD = l.zone === 'exterior' ? 40 : 20;

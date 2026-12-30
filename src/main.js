@@ -23,6 +23,7 @@ import { createSurvey } from './survey.js';
 import { createNavGraph } from './entityNav.js';
 import { createWhispers } from './whispers.js';
 import { createAnomalySystem } from './anomaly.js';
+import { createRoomPaintings } from './paintings.js';
 import { createEntitySystem } from './entity.js';
 import { createKeyRelocation } from './keyRelocation.js';
 import { createDetector } from './detector.js';
@@ -47,6 +48,7 @@ const subtitleEl = document.getElementById('subtitle');
 const zoneEl = document.getElementById('zoneLabel');
 const front = setupFront(overlay, startBtn);
 const vignetteFallback = document.getElementById('cssVignette');
+const darkDreadEl = document.getElementById('darkDreadVignette');
 const modeBadge = document.getElementById('modeBadge');
 
 // ---------------- Renderer & Scene ----------------
@@ -213,6 +215,7 @@ createEntitySystem(ctx);
 createDetector(ctx);
 createWhispers(ctx);
 createAnomalySystem(ctx);
+createRoomPaintings(ctx);
 const survey = createSurvey(ctx);
 
 window.__game = game;
@@ -575,7 +578,15 @@ function updateInteractPrompt() {
       info = { type: 'door', door: d, text: txt };
       break;
     } else if (it.type === 'switch') {
-      info = { type: 'switch', sw: it.sw, text: '[E] 按一下声控灯开关（只认拍手声）' };
+      if (isBlockedLOS(camEye, h.point, null)) continue;
+      const sw = it.sw;
+      let txt;
+      if (sw.roomLamp) {
+        txt = (game.fullDark ? '[E] 房间灯开关（没电按不亮）' : (sw.roomLamp.roomOn ? '[E] 关掉房间灯（开着会加速声控灯熄灭）' : '[E] 打开房间灯（持久常亮）'));
+      } else {
+        txt = '[E] 按一下声控灯开关（只认拍手声）';
+      }
+      info = { type: 'switch', sw, text: txt };
       break;
     } else if (it.type === 'io') {
       const io = it.io;
@@ -612,8 +623,13 @@ function doInteract() {
     }
     interactDoor(ctx, d, player.pos);
   } else if (currentInteract.type === 'switch') {
-    ctx.audio.switchClick();
-    ctx.notify('［开关没反应，得拍手］', 1.8);
+    const sw = currentInteract.sw;
+    if (sw && sw.roomLamp) {
+      ctx.toggleRoomLamp(sw.roomLamp);
+    } else {
+      ctx.audio.switchClick();
+      ctx.notify('［开关没反应，得拍手］', 1.8);
+    }
   } else if (currentInteract.type === 'io') {
     ctx.interact.trigger(currentInteract.io, currentInteract.part);
     game.onContainerInteracted(currentInteract.io, currentInteract.part);
@@ -799,6 +815,7 @@ function stepLogic(dt, countRealInput = true, skipPrompt = false) {
   if (ctx.entity3) ctx.entity3.update(dt);
   if (ctx.anomaly) ctx.anomaly.update(dt);
   if (ctx.whispers3) ctx.whispers3.update(dt);
+  if (ctx.roomPaintings3) ctx.roomPaintings3.update(dt);
   if (ctx.detector3) ctx.detector3.update(dt);
   if (ctx.keyRelocation3) ctx.keyRelocation3.update(dt);
   if (ctx.backrooms3) ctx.backrooms3.update(dt);
@@ -830,6 +847,13 @@ function stepLogic(dt, countRealInput = true, skipPrompt = false) {
   if (state === 'playing') survey.record(envInfo);
   atmosphere.update(dt, envInfo.indoor, envInfo.audioZone);
   ctx.audio.update(dt, camera, envInfo.indoor, envInfo.audioZone, player.pos);
+  ctx.audio.updateDarkPressure(game.darkDread || 0, game.fullDark && !game.modalOpen);
+  if (darkDreadEl) {
+    const dr = game.fullDark ? (game.darkDread || 0) : 0;
+    const pulse = dr > 0 ? Math.sin(simTime * (2.4 + dr * 2.6)) * 0.09 * dr : 0;
+    darkDreadEl.style.opacity = game.fullDark ? Math.max(0, Math.min(0.95, 0.32 + dr * 0.62 + pulse)).toFixed(3) : '0';
+  }
+  if (filmPass) filmPass.uniforms.uVig.value = 0.55 + (game.fullDark ? (game.darkDread || 0) * 0.42 : 0);
 
   // TV muffled filter depends on apartment door open state
   tvFilterTimer += dt;
@@ -952,6 +976,7 @@ window.__rain = {
   interactMgr: ctx.interact,
   anomaly: ctx.anomaly,
   whispers: ctx.whispers3,
+  roomPaintings: ctx.roomPaintings3,
   hide: ctx.hideMgr,
   entity: ctx.entity3,
   relocation: ctx.keyRelocation3,

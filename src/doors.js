@@ -3,15 +3,25 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addWallPlate } from './props.js';
 import { rr, ri, pick, rand } from './textures.js';
 
+// Max swing angle: < 90deg (84.8deg) so a door leaf hinged on a jamb can NEVER sweep into the adjacent solid wall segment.
+export const MAX_DOOR_OPEN_RAD = Math.PI / 2 - 0.09;
+
+export function clampDoorAngle(d, a) {
+  const lim = d.mag || MAX_DOOR_OPEN_RAD;
+  return Math.max(-lim, Math.min(lim, a));
+}
+
 // Door leaf with hinge group, hardware, interaction & exact capsule-segment collision
 export function createDoor(ctx, opts) {
   const {
     id, hx, hy, hz, width = 0.9, height = 2.05, thick = 0.055,
-    closedRotY, openDelta = 1.45, initialAngle = 0,
+    closedRotY, initialAngle = 0,
     matKey = 'doorWood', locked = false, label = '房门',
     couplet = null, roomNumber = null, peephole = false,
     isGate = false, unitGate = false, noInteract = false
   } = opts;
+  const rawDelta = opts.openDelta !== undefined ? opts.openDelta : 1.45;
+  const openDelta = Math.sign(rawDelta || 1) * Math.min(Math.abs(rawDelta), MAX_DOOR_OPEN_RAD);
 
   const group = new THREE.Group();
   group.position.set(hx, hy, hz);
@@ -83,9 +93,9 @@ export function createDoor(ctx, opts) {
   const door = {
     id, label, group, mesh,
     hx, hy, hz, width: leafW, height, thick,
-    closedRotY, openDelta, mag: Math.abs(openDelta),
-    angle: initialAngle * openDelta,
-    targetAngle: initialAngle * openDelta,
+    closedRotY, openDelta, mag: Math.min(Math.abs(openDelta), MAX_DOOR_OPEN_RAD),
+    angle: Math.max(-Math.abs(openDelta), Math.min(Math.abs(openDelta), initialAngle * openDelta)),
+    targetAngle: Math.max(-Math.abs(openDelta), Math.min(Math.abs(openDelta), initialAngle * openDelta)),
     open: initialAngle > 0.5,
     locked, isGate, unitGate,
     keyId: opts.keyId || null, roomNum: roomNumber || null, aptIndex: opts.aptIndex ?? null,
@@ -242,6 +252,8 @@ function optsLockText(door) {
 
 export function updateDoors(ctx, dt) {
   for (const d of ctx.doors) {
+    d.targetAngle = clampDoorAngle(d, d.targetAngle);
+    d.angle = clampDoorAngle(d, d.angle);
     if (d.rattleTime > 0) {
       d.rattleTime = Math.max(0, d.rattleTime - dt);
       const r = Math.sin(d.rattleTime * 55) * 0.035 * (d.rattleTime / 0.55);
@@ -312,7 +324,7 @@ export function placeDoorOnWall(ctx, o) {
   const hingeSide = o.hingeSide || 'start';
   const wDoor = w - 0.01;
   let hx, hz, closedRotY, openDelta;
-  const openMag = o.openMag || 1.5;
+  const openMag = Math.min(MAX_DOOR_OPEN_RAD, Math.max(0.3, o.openMag || 1.5));
 
   if (axis === 'z') {
     hx = fixed;
@@ -324,12 +336,6 @@ export function placeDoorOnWall(ctx, o) {
       hz = c + w / 2 - 0.012;
       closedRotY = Math.PI / 2; // leaf along -Z
       openDelta = o.swingDir === 'E' ? -openMag : openMag;
-    }
-    // For entry doors (openMag > 2), closedRotY = -PI/2 always (leaf +Z), swing W -> negative, E -> positive
-    if (openMag > 2) {
-      hz = c - w / 2 + 0.012;
-      closedRotY = -Math.PI / 2;
-      openDelta = o.swingDir === 'E' ? openMag : -openMag;
     }
   } else {
     hz = fixed;
@@ -355,5 +361,58 @@ export function placeDoorOnWall(ctx, o) {
     fu: o.fu, isGate: o.isGate, unitGate: o.unitGate, keepOpen: o.keepOpen,
     isCourtyardGate: o.isCourtyardGate
   });
+}
+
+// Check that rotating door from its current angle toward toAngle does not sweep through walls, furniture or the player.
+// Used by self-opening scare doors and entity door opening so paranormal door motion never clips geometry.
+export function doorSweepClear(ctx, d, toAngle, opts = {}) {
+  if (!d || !ctx || !ctx.world) return false;
+  const target = clampDoorAngle(d, toAngle !== undefined ? toAngle : (d.open ? 0 : d.openDelta));
+  const a0 = clampDoorAngle(d, d.angle || 0);
+  const W = ctx.world;
+  const angles = 10;
+  const fracs = [0.28, 0.52, 0.76, 0.95];
+  const yLo = d.hy + 0.22, yHi = Math.min(d.hy + d.height - 0.06, d.hy + 1.92);
+
+  for (let k = 0; k <= angles; k++) {
+    const a = a0 + (target - a0) * (k / angles);
+    const rot = d.closedRotY + a;
+    const dx = Math.cos(rot), dz = -Math.sin(rot);
+    for (const f of fracs) {
+      const r = d.width * f;
+      const px = d.hx + dx * r, pz = d.hz + dz * r;
+      const cands = W.queryGrid(W.colGrid, px, pz, 0.12);
+      for (const c of cands) {
+        if (!c || c.enabled === false) continue;
+        if (c.maxY <= yLo || c.minY >= yHi) continue;
+        if (opts.wallsOnly && c.tag !== 'wall') continue;
+        // Shrink box slightly for centerline test so hinge rebate margins never false-positive
+        if (px > c.minX + 0.012 && px < c.maxX - 0.012 && pz > c.minZ + 0.012 && pz < c.maxZ - 0.012) return false;
+      }
+      if (!opts.wallsOnly) {
+        for (const b of (ctx.dynAabbs || [])) {
+          if (!b || b.enabled === false || b.maxY <= yLo || b.minY >= yHi) continue;
+          if (px > b.minX - 0.02 && px < b.maxX + 0.02 && pz > b.minZ - 0.02 && pz < b.maxZ + 0.02) return false;
+        }
+      }
+    }
+  }
+
+  if (opts.checkPlayer !== false && ctx.playerPos) {
+    const p = ctx.playerPos;
+    if (Math.abs(p.y - d.hy) < 1.8) {
+      // Check swept sector coverage against player position (coarse angular + radial fan check)
+      const px = p.x - d.hx, pz = p.z - d.hz;
+      const pr = Math.hypot(px, pz);
+      if (pr < d.width + 0.32 && pr > 0.1) {
+        let pa = Math.atan2(-pz, px) - d.closedRotY;
+        while (pa > Math.PI) pa -= Math.PI * 2;
+        while (pa < -Math.PI) pa += Math.PI * 2;
+        const lo = Math.min(a0, target) - 0.28, hi = Math.max(a0, target) + 0.28;
+        if (pa >= lo && pa <= hi && Math.abs(p.x - d.hx) < d.width + 0.4) return false;
+      }
+    }
+  }
+  return true;
 }
 

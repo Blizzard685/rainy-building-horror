@@ -35,8 +35,8 @@ const report = await page.evaluate((seed) => {
   const badImg = imgKeys.filter(k => !IC[k].author || !IC[k].license || !IC[k].source || String(IC[k].source).includes('《》') || (IC[k].acc && !/《[^》]+》/.test(IC[k].source)));
   const initialFreeLocked = ctx.entryDoors3[g.freeApartmentIndex].locked;
   const badAud = audKeys.filter(k => !AC[k].title || !AC[k].author || AC[k].license !== 'CC0' || !AC[k].source_page_url);
-  assert(imgKeys.length === 20 && IC.courtyard && IC.lime && audKeys.length === 31 && badImg.length === 0, 'credits.image_complete', { imgCount: imgKeys.length, audCount: audKeys.length, total: imgKeys.length + audKeys.length, badImg });
-  assert(audKeys.length >= 31 && badAud.length === 0, 'credits.audio_cc0_complete', { count: audKeys.length, badAud });
+  assert(imgKeys.length === 20 && IC.courtyard && IC.lime && audKeys.length === 55 && badImg.length === 0, 'credits.image_complete', { imgCount: imgKeys.length, audCount: audKeys.length, total: imgKeys.length + audKeys.length, badImg });
+  assert(audKeys.length === 55 && badAud.length === 0, 'credits.audio_cc0_complete', { count: audKeys.length, badAud });
 
   // Light whitelist baseline (before finale)
   const lightCounts = () => {
@@ -47,10 +47,10 @@ const report = await page.evaluate((seed) => {
       else if (o.isDirectionalLight) dir++;
       else if (o.isAmbientLight) { amb++; ambientInt.push(+o.intensity.toFixed(3)); }
     });
-    return { point, spot, dir, amb, ambientInt, nonSoundLamps: ctx.lamps.filter(l => l.kind !== 'sound').length };
+    return { point, spot, dir, amb, ambientInt, nonWhitelistedLamps: ctx.lamps.filter(l => l.kind !== 'sound' && l.kind !== 'room').length };
   };
   const baseLights = lightCounts();
-  assert(baseLights.nonSoundLamps === 0 && baseLights.point === 10 && baseLights.spot === 3 && baseLights.amb === 1 && baseLights.ambientInt[0] === 0.65, 'light.whitelist_baseline', baseLights);
+  assert(baseLights.nonWhitelistedLamps === 0 && baseLights.point === 10 && baseLights.spot === 3 && baseLights.amb === 1 && baseLights.ambientInt[0] === 0.65, 'light.whitelist_baseline', baseLights);
 
   R.start();
   g.modalOpen = false;
@@ -82,10 +82,15 @@ const report = await page.evaluate((seed) => {
   const noFullDarkWithCharge = !g.fullDark;
   assert(noFullDarkWithSpare && noFullDarkWithCharge, 'fulldark.three_conditions_required', { noFullDarkWithSpare, noFullDarkWithCharge });
 
-  // All 3 met -> fullDark true
+  // Flashlight dead alone (lamp life remaining at playTime ~103) -> NOT fullDark (Issue #13)
   g.batterySeconds = 0; g.spareBatteries = 0; R.player.flashOn = false; g.reloadTimer = 0;
+  R.simulate(2.0);
+  const noFullDarkWhileLampLifeRemains = !g.fullDark;
+
+  // BOTH conditions met: flashlight dead AND sound-lamp life exhausted -> fullDark true
+  g.setLampLifeUsed(1805); g.playTime = 1805;
   R.simulate(2.2);
-  assert(g.fullDark === true && g.soundLampBrightness === 0, 'fulldark.activates_when_all_three_met', { fullDark: g.fullDark, soundLampBrightness: g.soundLampBrightness });
+  assert(noFullDarkWhileLampLifeRemains && g.fullDark === true && g.soundLampBrightness === 0, 'fulldark.activates_when_both_flash_dead_and_lamp_life_out', { noFullDarkWhileLampLifeRemains, fullDark: g.fullDark, soundLampBrightness: g.soundLampBrightness });
 
   // 30 min aging -> clap lights nothing
   const savedPlayTime = g.playTime;
@@ -193,6 +198,7 @@ const report = await page.evaluate((seed) => {
 
   // Re-enter full dark -> combo differs from last
   R.player.flashOn = false; g.batterySeconds = 0; g.spareBatteries = 0; g.reloadTimer = 0;
+  g.setLampLifeUsed(1805);
   R.simulate(2.0);
   const newCombo = R.anomaly.state.comboSignature;
   const lastCombo = R.anomaly.state.lastCombo;
@@ -396,7 +402,7 @@ const report = await page.evaluate((seed) => {
   const lightsInFinale = lightCounts();
   const entitySpawnInfo = { entityFloorY: +fState.entityFloorY.toFixed(2), playerFloorYAtStart: +fState.playerFloorYAtStart.toFixed(2), upper: fState.upperFloorSpawnPos };
   assert(collectedGate && g.keysHeld.has('key-gate') && fState.active && g.phase === 'finale' && fState.redLightActive && ctx.atmosphere.finaleRed === true, 'finale.gate_key_starts_finale_red_lights', { collectedGate, active: fState.active, redLightActive: fState.redLightActive, finaleRed: ctx.atmosphere.finaleRed });
-  assert(lightsInFinale.point === preFinaleLights.point && lightsInFinale.spot === preFinaleLights.spot && lightsInFinale.nonSoundLamps === 0 && lightsInFinale.amb === 1, 'finale.red_light_reuses_whitelisted_pool', { preFinaleLights, lightsInFinale });
+  assert(lightsInFinale.point === preFinaleLights.point && lightsInFinale.spot === preFinaleLights.spot && lightsInFinale.nonWhitelistedLamps === 0 && lightsInFinale.amb === 1, 'finale.red_light_reuses_whitelisted_pool', { preFinaleLights, lightsInFinale });
   assert(Math.abs(fState.entityFloorY - 3.0) < 0.6 || (entitySpawnInfo.upper && entitySpawnInfo.upper.fallback), 'finale.entity_spawns_on_upper_floor', entitySpawnInfo);
 
   // Countdown: before ~5s not chasing, after ~10.6s chasing
@@ -455,7 +461,7 @@ const report = await page.evaluate((seed) => {
   assert(fakeChecks.length === 1 && fakeChecks[0].pass === false, 'negative.harness_catches_false_condition', { fakeChecks });
   const isMonoInc = arr => arr.every((v, i) => i === 0 || v > arr[i - 1]);
   const negInterval = isMonoInc(intervals) && !isMonoInc(intervals.slice().reverse());
-  const negLightCheck = baseLights.nonSoundLamps !== 0 ? 'unexpected' : 'clean';
+  const negLightCheck = baseLights.nonWhitelistedLamps !== 0 ? 'unexpected' : 'clean';
   assert(negInterval && negLightCheck === 'clean', 'negative.inverted_monotonicity_rejected', { negInterval });
 
   return { seed, pass: checks.filter(c => !c.section).every(c => c.pass), checks, baseLights, pageErrorsLocal: [] };

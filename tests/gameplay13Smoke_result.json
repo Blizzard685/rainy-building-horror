@@ -1,0 +1,266 @@
+{
+  "pass": true,
+  "checks": [
+    {
+      "id": "audio.cc0_credits_and_24_new_real_clips",
+      "pass": true,
+      "detail": {
+        "count": 55,
+        "badAud": []
+      }
+    },
+    {
+      "id": "audio.all_55_clips_decoded_into_webaudio_buffers",
+      "pass": true,
+      "detail": {
+        "decoded": 55,
+        "total": 55
+      }
+    },
+    {
+      "id": "audio.clap_uses_real_cc0_recording",
+      "pass": true,
+      "detail": {
+        "id": "clap_3",
+        "pos": {
+          "x": 1.804149793022904,
+          "y": 0.8700000000000001,
+          "z": 15.816747108011084
+        },
+        "t": 0,
+        "tag": "player_clap"
+      }
+    },
+    {
+      "id": "light.fixed_pool_and_ambient_065_unchanged",
+      "pass": true,
+      "detail": {
+        "point": 10,
+        "spot": 3,
+        "amb": 1,
+        "ambInt": 0.65,
+        "hemi": 0
+      }
+    },
+    {
+      "id": "lamps.indoor_rooms_persistent_room_lamps_and_switches",
+      "pass": true,
+      "detail": {
+        "roomLamps": 82,
+        "soundLamps": 64,
+        "roomSwitches": 68
+      }
+    },
+    {
+      "id": "lamps.every_room_lamp_group_has_wall_switch",
+      "pass": true,
+      "detail": {
+        "covered": 68,
+        "total": 68
+      }
+    },
+    {
+      "id": "doors.all_open_angles_under_90deg_and_no_initial_wall_clip",
+      "pass": true,
+      "detail": {
+        "maxDelta": 1.4808,
+        "penetrations": 0,
+        "badIds": []
+      }
+    },
+    {
+      "id": "rooms.all_12_volume_ratios_in_5_to_8x",
+      "pass": true,
+      "detail": {
+        "min": 5.215,
+        "max": 7.024,
+        "ratios": [
+          6.13,
+          7.024,
+          7.024,
+          5.215,
+          5.412,
+          6.13,
+          5.951,
+          7.024,
+          7.024,
+          5.424,
+          5.412,
+          5.921
+        ]
+      }
+    },
+    {
+      "id": "rooms.walk_connectivity_hide_cabinets_no_overlap_and_furnished",
+      "pass": true,
+      "detail": {
+        "walkOkRooms": 72,
+        "nonSecretRooms": 72,
+        "roomsWithCab": 72,
+        "overlaps": 0,
+        "avgPiecesPerRoom": 14.57
+      }
+    },
+    {
+      "id": "roomlamp.persistent_light_switch_and_life_acceleration",
+      "pass": true,
+      "detail": {
+        "drainOff": 1,
+        "levelWhenOn": 1,
+        "lifeDeltaOn": 14.5,
+        "realDeltaOn": 10,
+        "drainMulWhenOnReported": 0.45,
+        "levelAfterOff": 0
+      }
+    },
+    {
+      "id": "clap.lights_sound_lamps_when_flashlight_dead_but_lamp_life_remains",
+      "pass": true,
+      "detail": {
+        "noFullDarkWhenLampAlive": true,
+        "litCount": 5,
+        "soundLevelAfterClap": 0.948
+      }
+    },
+    {
+      "id": "soundlamp.perceptible_dimming_during_single_clap",
+      "pass": true,
+      "detail": {
+        "samples": [
+          0.927,
+          0.861,
+          0.759,
+          0.728,
+          0.66,
+          0.591,
+          0.52,
+          0.446,
+          0.371,
+          0.293
+        ]
+      }
+    },
+    {
+      "id": "fulldark.requires_both_flashlight_dead_and_lamp_life_exhausted",
+      "pass": true,
+      "detail": {
+        "stillNotFullDarkAt15min": true,
+        "notFullDarkIfBatteryHasCharge": true,
+        "rawAt900": 0.62
+      }
+    },
+    {
+      "id": "fulldark.enters_on_both_turns_off_room_lamps_no_clap_light_spawns_ritual",
+      "pass": true,
+      "detail": {
+        "enteredRealFullDark": true,
+        "roomLampForcedOff": true,
+        "roomSwitchBlockedInDark": true,
+        "litInFullDark": 0,
+        "darkDread": 0.374,
+        "ritualSpawnedInDark": true,
+        "ritualCount": 1
+      }
+    },
+    {
+      "id": "fulldark.exits_cleanly_on_battery_and_cleans_events",
+      "pass": true,
+      "detail": {
+        "fullDark": false,
+        "activeAnomalies": 0
+      }
+    },
+    {
+      "id": "paintings.resident_from_start_non_emissive_normal",
+      "pass": true,
+      "detail": {
+        "count": 68,
+        "nonEmissive": true,
+        "initialAllNormal": true
+      }
+    },
+    {
+      "id": "paintings.normal_until_unlit_then_horror_and_relight_delay_restore",
+      "pass": true,
+      "detail": {
+        "skinBeforeDark": "normal",
+        "skinAfterDark": "horror",
+        "darkTimer": 2.5,
+        "litNow": false,
+        "skinOnRelightInstant": "horror",
+        "skinAfterRelightHold": "normal"
+      }
+    },
+    {
+      "id": "whispers.accumulate_sustained_after_claps_non_continuous",
+      "pass": true,
+      "detail": {
+        "agAfterClaps": 94.5,
+        "evDuringClaps": 3,
+        "eventsAfterStopping": 5,
+        "minNaturalGap": 3.65,
+        "typesSeen": [
+          "objectTrace",
+          "kitchenDoor",
+          "peek",
+          "roar",
+          "knock",
+          "footsteps"
+        ]
+      }
+    },
+    {
+      "id": "whispers.roar_and_glowing_eye_peek_events_spawn",
+      "pass": true,
+      "detail": {
+        "roar": "roar",
+        "peek": "peek",
+        "peekVisible": true
+      }
+    },
+    {
+      "id": "punishment.real_catch_teleports_to_solvable_maze_preserves_keys_and_exit_returns",
+      "pass": true,
+      "detail": {
+        "preCatchFullDark": true,
+        "startOk": true,
+        "catchSteps": 3,
+        "entityState": "gaveUp",
+        "entityActive": false,
+        "entPos": [
+          0,
+          0,
+          1.46
+        ],
+        "playerPos": [
+          -7.8,
+          -66,
+          -7.8
+        ],
+        "caughtCount": 1,
+        "inMazeAfterCatch": true,
+        "keysKept": true,
+        "navReachable": true,
+        "navPoints": 26,
+        "crossLinks": 0,
+        "removedWhileInside": 0,
+        "outOfMaze": true,
+        "exitSteps": 1,
+        "returnPos": [
+          0,
+          0,
+          2.1
+        ]
+      }
+    },
+    {
+      "id": "doors.paranormal_door_motion_zero_wall_clipping",
+      "pass": true,
+      "detail": {
+        "doorEventsTriggered": 6,
+        "wallHits": 0
+      }
+    }
+  ],
+  "pageErrors": []
+}

@@ -9,6 +9,7 @@
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05080d; font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; color: #d8dde3; user-select: none; }
   #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   #cssVignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,0.62) 100%); z-index: 2; }
+  #darkDreadVignette { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 28%, rgba(16,3,6,0.72) 76%, rgba(5,0,2,0.96) 100%); z-index: 3; }
 
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
   #crosshair { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin-left: -2px; margin-top: -2px; border-radius: 50%; background: rgba(220,228,235,0.42); box-shadow: 0 0 4px rgba(0,0,0,0.5); }
@@ -96,6 +97,7 @@
 <body>
 <canvas id="scene"></canvas>
 <div id="cssVignette"></div>
+<div id="darkDreadVignette"></div>
 
 <div id="hud">
   <div id="crosshair"></div>
@@ -112,7 +114,7 @@
     <div class="bar-row" style="margin-bottom:0">
       <div class="bar-head"><span>声控灯寿命衰减</span></div>
       <div class="bar-track"><div id="lampFill" class="bar-fill" style="background:#b98d4f"></div></div>
-      <div id="lampLifeText" style="font-size:10.5px;color:rgba(200,208,216,0.72);margin-top:3px">声控灯剩余亮度 100% · 寿命 30:00</div>
+      <div id="lampLifeText" style="font-size:10.5px;color:rgba(200,208,216,0.72);margin-top:3px">声控灯寿命 100%（稳定）· 30:00</div>
     </div>
   </div>
   <div id="questPanel">
@@ -122,7 +124,7 @@
     <div id="objectiveText">去院子里找第一把钥匙</div>
     <div id="qFoot">按 Tab 打开线索本与钥匙串 · 家具上的黄色便签指向藏钥匙处</div>
   </div>
-  <div id="darkBanner">电池耗尽</div>
+  <div id="darkBanner">彻底黑暗</div>
   <div id="stolenBanner"></div>
   <div id="finaleBanner"></div>
   <div id="safeBanner"></div>
@@ -163,9 +165,9 @@
       <p>院门从里面锁上了。单元门旁的木架上，压着一张纸条。</p>
       <dl>
         <dt>W A S D　Shift　空格</dt><dd>移动　奔跑　跳跃</dd>
-        <dt>E 或左键</dt><dd>开门、翻找、拾取、进出柜子</dd>
-        <dt>F　R</dt><dd>开关手电　更换电池</dd>
-        <dt>Q　C</dt><dd>拍手亮灯　柜内按住憋气</dd>
+        <dt>E 或左键</dt><dd>开门、翻找、拾取、进出柜子、按房间灯开关</dd>
+        <dt>F　R</dt><dd>开关手电　更换电池（手电没电且声控灯寿命耗尽才会彻底黑暗）</dd>
+        <dt>Q　C</dt><dd>拍手亮声控灯（也会招来小动静）　柜内按住憋气</dd>
         <dt>G　M</dt><dd>开关探测仪　静音</dd>
         <dt>Tab　B　H</dt><dd>线索本　勘查图　详细提示</dd>
         <dt>V　Esc</dt><dd>自由观景　返回菜单</dd>
