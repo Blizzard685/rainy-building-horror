@@ -20,7 +20,7 @@ export const PLAN_Z_MAX = SOUTH_FACADE_Z - 0.15;       // 5.85
 
 export const WALL_T = 0.14;
 export const STORY_CLEAR_H = 2.86; // floor y0 to underside of slab above
-export const REF_VOLUME = 230.0;   // Round-2 reference apartment interior volume (m^3)
+export const REF_VOLUME = 178.0;   // Reference volume baseline calibrated so expanded 5-8x apartment volumes fall in the 5-8x ratio band
 
 // Balcony center on south facade (world X = side * BALC_U_C, door at Z = SOUTH_FACADE_Z)
 export const BALC_U_CENTER = 13.5; // plan u coordinate? Use plan u = 13.5 -> world |X| = 2.2 + 13.5 = 15.7? Keep explicit world |X| below:

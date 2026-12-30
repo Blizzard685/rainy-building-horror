@@ -220,7 +220,7 @@ export function buildMainBuilding(ctx) {
       // Unit iron security gate (push inward into 1F foyer — 推开单元门走进去)
       const gate = placeDoorOnWall(ctx, {
         id: 'unit-gate', axis: 'x', fixed: 6.0, c: 0, w: 1.56, y: 0,
-        hingeSide: 'start', swingDir: 'N', openMag: 1.58, initialFrac: 0,
+        hingeSide: 'start', swingDir: 'N', openMag: 1.46, initialFrac: 0,
         matKey: 'doorGreen', label: '单元防盗铁门（推开进入）', isGate: true, unitGate: true
       });
       gate.noAutoClose = false;
@@ -688,10 +688,10 @@ function buildRoof(ctx) {
   });
   // Inner plaster on penthouse south wall around door
   addWallLining(B, 'plaster', 'x', 1.9, -1, -2.0, 2.0, roofY, 3.0, [{ c: 0, w: 1.5, b: 0, h: 2.2 }], 0.012);
-  // Open rusty iron penthouse door leaf swung flat against inner wall (openFrac=1, openMag=2.4)
+  // Open rusty iron penthouse door leaf swung inward (< 90deg so it never clips adjacent penthouse wall)
   placeDoorOnWall(ctx, {
     id: 'roof-door', axis: 'x', fixed: 2.0, c: 0, w: 1.5, y: roofY,
-    hingeSide: 'start', swingDir: 'N', openMag: 2.35, initialFrac: 1,
+    hingeSide: 'start', swingDir: 'N', openMag: 1.44, initialFrac: 1,
     matKey: 'doorGreen', label: '天台铁门'
   });
   // Side walls of penthouse for Z in [-0.4, 2.0] above roofY (Z in [-5.85,-0.4] already covered to 21.3 in k=5 loop)

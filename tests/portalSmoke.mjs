@@ -77,7 +77,7 @@ try {
       hasOldEntryDoor: !!ctx.doors.find(d => d.id === 'br-entry-door') || !!br.entryDoor,
       roofFloorsLeft, brFloors,
       ambLights,
-      allLampsSound: ctx.lamps.every(l => l.kind === 'sound'),
+      allLampsSound: ctx.lamps.every(l => l.kind === 'sound' || l.kind === 'room'),
       hasHemi: R.scene.children.some(o => o.isHemisphereLight),
       detectorInBr: !!(br.detectorItem && br.detectorItem.type === 'detector' && !br.detectorItem.taken),
       detectorInitiallyRevealed: br.detectorItem.isRevealed(),
@@ -349,8 +349,9 @@ try {
 
     // Keep entity from interrupting deterministic check
     g.safeUntil = g.playTime + 200; if (g.hide) g.hide.safeUntil = g.playTime + 200;
-    // Drain battery & turn flashlight off -> enters real fullDark via game.step candidate rules
+    // Exhaust flashlight AND sound-lamp lifetime -> both fullDark conditions met (Issue #13)
     g.batterySeconds = 0; g.spareBatteries = 0; P.flashOn = false; g.reloadTimer = 0;
+    if (g.setLampLifeUsed) g.setLampLifeUsed(g.soundLampMaxLife + 5); else g.playTime = 1805;
     R.teleport(0, 0, 2.4, 0, 0, 'walk'); // 1F stairwell landing (inside building)
     R.simulate(3.0, 1 / 60, true);
     const enteredFullDark = g.fullDark;
@@ -383,7 +384,7 @@ try {
   });
   console.log('Phase5 full dark guarantee & exit cleanup:', JSON.stringify(darkGuarantee, null, 2));
   assert(darkGuarantee.portalsBeforeDark === 0, '0 portals before full dark session');
-  assert(darkGuarantee.enteredFullDark, 'entered real fullDark when battery 0 & flash off');
+  assert(darkGuarantee.enteredFullDark, 'entered real fullDark when flashlight dead & sound-lamp life exhausted');
   assert(darkGuarantee.liveCountAfterSpawn >= 1 && darkGuarantee.doorIdsInDoors.every(Boolean) && darkGuarantee.spawnedWithinSec > 0 && darkGuarantee.spawnedWithinSec <= 14, 'full dark auto-spawned a real sudden portal door inside building within 14s');
   assert(darkGuarantee.exitedFullDarkAfterBattery && darkGuarantee.portalsAfterExit === 0, 'finding battery exits full dark and removes all portal doors from walls');
   checkErrs('phase5');

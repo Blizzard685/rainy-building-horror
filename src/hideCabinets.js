@@ -214,7 +214,15 @@ function foyerReachable(W, ctx, room, side, planToWorldX, urWorld, startU, start
   const ix0 = Math.floor(uMin / CS), iz0 = Math.floor(zMin / CS);
   const Wn = Math.ceil((uMax - uMin) / CS) + 3, Hn = Math.ceil((zMax - zMin) / CS) + 3;
   const seen = new Uint8Array(Wn * Hn);
-  const passAt = (u, z) => foyerPassableWithExtra(W, ctx, planToWorldX(u), z, yRef, urWorld, radius);
+  const passMemo = new Map();
+  const passAt = (u, z) => {
+    const k = Math.round(u / CS) * 100003 + Math.round(z / CS);
+    const hit = passMemo.get(k);
+    if (hit !== undefined) return hit;
+    const v = foyerPassableWithExtra(W, ctx, planToWorldX(u), z, yRef, urWorld, radius);
+    passMemo.set(k, v);
+    return v;
+  };
   let sx = Math.round(startU / CS), sz = Math.round(startZ / CS);
   if (!passAt(sx * CS, sz * CS)) {
     let found = false;
@@ -357,6 +365,8 @@ export function buildHideCabinets(ctx) {
         }
       }
 
+      // Snapshot static room walk obstacles once per room cabinet search (no static colliders change until a cabinet is placed and loop ends)
+      const walkCheck = (!isFoyer && apt._createRoomWalkGridChecker) ? apt._createRoomWalkGridChecker(room) : null;
       let candidateFP = null;
       const checkCandidate = (ur, inward, spec, tier) => {
         candidateFP = null;
@@ -390,7 +400,7 @@ export function buildHideCabinets(ctx) {
 
         // Non-foyer: pure physical connectivity check (all door anchors linked in ONE main component + a real standing freePoint)
         // Note: do NOT use g.ok's 1.6m^2 furniture-area aesthetic minimum; connectivity is anchor reachability, verified independently by connectAudit BFS.
-        const g = apt._computeRoomWalkGrid(room, [ur]);
+        const g = walkCheck ? walkCheck([ur]) : apt._computeRoomWalkGrid(room, [ur]);
         const CS = g.CS, nx = g.nx, nz = g.nz;
         const ix0g = Math.ceil((room.u0 + 0.07) / CS - 1e-6), iz0g = Math.ceil((room.z0 + 0.07) / CS - 1e-6);
         if (g.count * CS * CS < 0.85) return false;

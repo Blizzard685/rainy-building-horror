@@ -1124,7 +1124,8 @@ export function buildBackrooms(ctx) {
   function returnToBuilding(backDoorId) {
     const g = ctx.game;
     if (!ctx.player || !g) return false;
-    const insideBR = isPlayerInsideBackrooms();
+    if (g.punishment && g.punishment.active) return false; // punishment maze only exits via its own exit door
+    const insideBR = isPlayerInsideBackrooms() && !inMazeBounds(ctx.player.pos);
     if (!insideBR) return false;
 
     const wantWing = backDoorId === 'backdoor-room-wing' ? 'room' : 'floor';
@@ -1214,6 +1215,337 @@ export function buildBackrooms(ctx) {
     }
   }
 
+  // ======================================================================
+  // 7.5 Caught-punishment maze ("不存在的房间" 惩罚迷宫) — separate underground wing at y = -66
+  // Never overlaps the 13 classic backrooms rooms (y = -60) and NEVER linked into their nav graph.
+  // Player keeps all keys & batteries; escapes by finding the green exit iron door at the far end of the maze.
+  // ======================================================================
+  const MZ_Y = -66, MZ_H = 2.65, MZ_T = 0.18;
+  const MZ_N = 7, MZ_P = 2.6;
+  const MZ_X0 = -((MZ_N * MZ_P) / 2), MZ_Z0 = -((MZ_N * MZ_P) / 2);
+  const mzCellX = (c) => MZ_X0 + (c + 0.5) * MZ_P;
+  const mzCellZ = (r) => MZ_Z0 + (r + 0.5) * MZ_P;
+  const mzBounds = { minX: MZ_X0, maxX: MZ_X0 + MZ_N * MZ_P, minZ: MZ_Z0, maxZ: MZ_Z0 + MZ_N * MZ_P };
+  const inMazeBounds = (pos) => !!(pos && pos.y >= MZ_Y - 1.4 && pos.y <= MZ_Y + MZ_H + 0.4 && pos.x >= mzBounds.minX - 0.3 && pos.x <= mzBounds.maxX + 0.3 && pos.z >= mzBounds.minZ - 0.3 && pos.z <= mzBounds.maxZ + 0.3);
+
+  const mazeInfo = (() => {
+    const mzRng = makeRng(((ctx.gameSeed || 20261225) ^ 0x6b3d19a5) >>> 0);
+    const N = MZ_N;
+    const openH = Array.from({ length: N }, () => Array(N - 1).fill(false)); // wall between (r,c) and (r,c+1): openH[r][c]
+    const openV = Array.from({ length: N - 1 }, () => Array(N).fill(false)); // wall between (r,c) and (r+1,c): openV[r][c]
+    const visited = Array.from({ length: N }, () => Array(N).fill(false));
+    const stack = [[0, 0]];
+    visited[0][0] = true;
+    while (stack.length) {
+      const [cr, cc] = stack[stack.length - 1];
+      const nbs = [];
+      if (cr > 0 && !visited[cr - 1][cc]) nbs.push([-1, 0]);
+      if (cr < N - 1 && !visited[cr + 1][cc]) nbs.push([1, 0]);
+      if (cc > 0 && !visited[cr][cc - 1]) nbs.push([0, -1]);
+      if (cc < N - 1 && !visited[cr][cc + 1]) nbs.push([0, 1]);
+      if (!nbs.length) { stack.pop(); continue; }
+      const [dr, dc] = mzRng.pick(nbs);
+      const nr = cr + dr, nc = cc + dc;
+      if (dr === 1) openV[cr][cc] = true;
+      else if (dr === -1) openV[nr][nc] = true;
+      else if (dc === 1) openH[cr][cc] = true;
+      else if (dc === -1) openH[nr][nc] = true;
+      visited[nr][nc] = true;
+      stack.push([nr, nc]);
+    }
+    // Carve 3 extra loops so paths breathe slightly while keeping strong maze dead-end structure
+    for (let k = 0; k < 3; k++) {
+      const r = mzRng.int(0, N - 2), c = mzRng.int(0, N - 2);
+      if (mzRng.chance(0.5)) openH[r][c] = true; else openV[r][c] = true;
+    }
+
+    // BFS distances from start (0,0) to find farthest cell = exit cell
+    const dist = Array.from({ length: N }, () => Array(N).fill(-1));
+    dist[0][0] = 0;
+    const q = [[0, 0]];
+    for (let qi = 0; qi < q.length; qi++) {
+      const [r, c] = q[qi];
+      const nexts = [];
+      if (c + 1 < N && openH[r][c]) nexts.push([r, c + 1]);
+      if (c - 1 >= 0 && openH[r][c - 1]) nexts.push([r, c - 1]);
+      if (r + 1 < N && openV[r][c]) nexts.push([r + 1, c]);
+      if (r - 1 >= 0 && openV[r - 1][c]) nexts.push([r - 1, c]);
+      for (const [nr, nc] of nexts) if (dist[nr][nc] < 0) { dist[nr][nc] = dist[r][c] + 1; q.push([nr, nc]); }
+    }
+    let exitCell = { r: N - 1, c: N - 1 }, bestD = -1;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (dist[r][c] > bestD) { bestD = dist[r][c]; exitCell = { r, c }; }
+
+    // Build maze interior walls via buildWall (visual = collision!) along grid lines, omitting carved passages
+    const wallOpts = { y0: MZ_Y, h: MZ_H, thick: MZ_T, mat: brWallMat, dadoMat: null, skirtMat: null };
+    // Horizontal lines z = const (separate cells in r): N+1 lines, each with N segments of length MZ_P
+    for (let r = 0; r <= N; r++) {
+      const zLine = MZ_Z0 + r * MZ_P;
+      for (let c = 0; c < N; c++) {
+        const hasOpening = r > 0 && r < N ? openV[r - 1][c] : false;
+        const a = MZ_X0 + c * MZ_P, b = a + MZ_P;
+        const ops = hasOpening ? [{ c: (a + b) / 2, w: 1.35, h: 2.25, frame: true, frameMat: 'woodFrame' }] : [];
+        buildWall(ctx, { axis: 'x', fixed: zLine, a, b, openings: ops, ...wallOpts });
+      }
+    }
+    // Vertical lines x = const (separate cells in c)
+    for (let c = 0; c <= N; c++) {
+      const xLine = MZ_X0 + c * MZ_P;
+      for (let r = 0; r < N; r++) {
+        const hasOpening = c > 0 && c < N ? openH[r][c - 1] : false;
+        const a = MZ_Z0 + r * MZ_P, b = a + MZ_P;
+        const ops = hasOpening ? [{ c: (a + b) / 2, w: 1.35, h: 2.25, frame: true, frameMat: 'woodFrame' }] : [];
+        buildWall(ctx, { axis: 'z', fixed: xLine, a, b, openings: ops, ...wallOpts });
+      }
+    }
+
+    // Continuous floor & ceiling slab + carpet + ceiling collider
+    const pad = 0.35, bcx = (mzBounds.minX + mzBounds.maxX) / 2, bcz = (mzBounds.minZ + mzBounds.maxZ) / 2;
+    const bw = mzBounds.maxX - mzBounds.minX + pad * 2, bd = mzBounds.maxZ - mzBounds.minZ + pad * 2;
+    B.addBox('concrete', bcx, MZ_Y - 0.1, bcz, bw, 0.2, bd, { uvScale: 0.4 });
+    B.addBox(brCarpetMat, bcx, MZ_Y + 0.002, bcz, bw, 0.005, bd, { uvScale: 0.55 });
+    W.addFloor(mzBounds.minX - pad, mzBounds.maxX + pad, MZ_Y, mzBounds.minZ - pad, mzBounds.maxZ + pad, 'carpet');
+    B.addBox(brCeilMat, bcx, MZ_Y + MZ_H + 0.08, bcz, bw, 0.16, bd, { uvScale: 0.6 });
+    W.addCollider(mzBounds.minX - pad, mzBounds.maxX + pad, MZ_Y + MZ_H, MZ_Y + MZ_H + 0.5, mzBounds.minZ - pad, mzBounds.maxZ + pad, 'ceiling');
+
+    // Exit placement: choose outer side of exitCell (prefer South or East outer perimeter)
+    const er = exitCell.r, ec = exitCell.c;
+    let exSide;
+    if (er === N - 1) exSide = 'S'; else if (ec === N - 1) exSide = 'E'; else if (er === 0) exSide = 'N'; else exSide = 'W';
+    return { openH, openV, startCell: { r: 0, c: 0 }, exitCell, exitDist: bestD, exSide };
+  })();
+
+  // Exit green iron door on the inner face of outer wall at exitCell. Swings inward into the room (away from wall, never clips).
+  // Pressing E / walking open through it triggers completePunishment() to return player safely to main-building stairwell.
+  const mzExitSetup = (() => {
+    const { exitCell, exSide } = mazeInfo;
+    const cx = mzCellX(exitCell.c), cz = mzCellZ(exitCell.r);
+    let nx = 0, nz = 0, faceX = 0, faceZ = 0;
+    if (exSide === 'S') { nx = 0; nz = -1; faceX = cx; faceZ = mzBounds.maxZ - MZ_T / 2; }
+    else if (exSide === 'N') { nx = 0; nz = 1; faceX = cx; faceZ = mzBounds.minZ + MZ_T / 2; }
+    else if (exSide === 'E') { nx = -1; nz = 0; faceX = mzBounds.maxX - MZ_T / 2; faceZ = cz; }
+    else { nx = 1; nz = 0; faceX = mzBounds.minX + MZ_T / 2; faceZ = cz; }
+
+    const theta = Math.atan2(nx, nz); // local +X of door -> (cos theta, -sin theta) = (nz, -nx) = (tx, tz) along wall; local +Z -> (nx, nz) into room
+    const tx = nz, tz = -nx;
+    const width = 1.06, leafW = width - 0.016;
+    const leafOff = 0.07;
+    const hx = faceX - tx * (leafW / 2) + nx * leafOff;
+    const hz = faceZ - tz * (leafW / 2) + nz * leafOff;
+    // Negative delta rotates local +X toward +Z(local) = +n (into cell, away from wall) — verified for all four sides.
+    const door = createDoor(ctx, {
+      id: 'maze-exit-door', hx, hy: MZ_Y, hz, width, height: 2.05, thick: 0.055,
+      closedRotY: theta, openDelta: -1.45, initialAngle: 0, matKey: 'doorGreen', locked: false, label: '写着「出口」的绿色铁门'
+    });
+    door.aptIndex = -1; door.open = false; door.angle = 0; door.targetAngle = 0;
+    door.portalBackRef = null; door.isMazeExitDoor = true;
+
+    // Door frame surround + dark backdrop panel right behind door (covers solid wall face cleanly, reads as deep doorway when open)
+    const decor = new THREE.Group();
+    decor.position.set(faceX, MZ_Y, faceZ);
+    decor.rotation.y = theta;
+    const frameGeos = [
+      [0.1, 2.16, 0.13, -0.56, 1.08, 0.065], [0.1, 2.16, 0.13, 0.56, 1.08, 0.065], [1.22, 0.09, 0.13, 0, 2.1, 0.065]
+    ].map(([w, h, d, x, y, z]) => { const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); return g; });
+    decor.add(new THREE.Mesh(mergeGeometries(frameGeos, false), ctx.materials.ironGreen));
+    frameGeos.forEach(g => g.dispose());
+    const backPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 2.05), darkRecessMat);
+    backPlate.position.set(0, 1.025, 0.018); // behind closed leaf back face (0.07 - 0.0275 = 0.0425m)
+    decor.add(backPlate);
+    const plate = makePlateMesh('出口', 'exit', 0.42, 0.24);
+    plate.position.set(0, 2.36, 0.08);
+    decor.add(plate);
+    ctx.scene.add(decor);
+
+    // Creepy talismans / memorial plaques on random dead-end walls inside maze (non-emissive)
+    const mzRng2 = makeRng(((ctx.gameSeed || 20261225) ^ 0x77c2) >>> 0);
+    for (let i = 0; i < 14; i++) {
+      const r = mzRng2.int(0, MZ_N - 1), c = mzRng2.int(0, MZ_N - 1);
+      const side = mzRng2.int(0, 3);
+      const ux = mzCellX(c), uz = mzCellZ(r);
+      const pPlate = makePlateMesh(i % 3 === 0 ? '奠' : (i % 3 === 1 ? '静' : '回'), 'room', 0.3, 0.3);
+      let px = ux, pz = uz, ry = 0;
+      // Place on cell boundary wall faces cleanly
+      if (side === 0) { px = ux; pz = mzCellZ(r) - MZ_P / 2 + MZ_T / 2 + 0.01; ry = 0; }
+      else if (side === 1) { px = ux; pz = mzCellZ(r) + MZ_P / 2 - MZ_T / 2 - 0.01; ry = Math.PI; }
+      else if (side === 2) { px = mzCellX(c) - MZ_P / 2 + MZ_T / 2 + 0.01; pz = uz; ry = Math.PI / 2; }
+      else { px = mzCellX(c) + MZ_P / 2 - MZ_T / 2 - 0.01; pz = uz; ry = -Math.PI / 2; }
+      // Only place if solid wall at that point (avoid carved doorway opening)
+      const testP = { x: px, y: MZ_Y + 1.55, z: pz };
+      if (wallSolidAtPoint(testP.x, testP.z, MZ_Y + 1.4)) {
+        pPlate.position.set(px, MZ_Y + 1.58, pz);
+        pPlate.rotation.y = ry;
+        ctx.scene.add(pPlate);
+      }
+    }
+
+    // Maze sound lamps (clap to light!) — ~12 bulbs distributed across corridors
+    for (let r = 0; r < MZ_N; r++) for (let c = 0; c < MZ_N; c++) {
+      if ((r * MZ_N + c) % 4 !== 0 && !(r === 0 && c === 0)) continue;
+      ctx.addLamp({
+        pos: [mzCellX(c), MZ_Y + MZ_H - 0.1, mzCellZ(r)], color: 0xffc678, intensity: 1.15, distance: 9.5,
+        kind: 'sound', zone: 'apt', noCeilingCord: true, shade: false, pullCord: false
+      });
+    }
+
+    // Two small battery stools tucked in cell corners (never block corridor centers) -> player never soft-locked without light
+    const batCells = [{ r: Math.min(MZ_N - 1, 2), c: Math.max(0, Math.min(MZ_N - 1, 4)) }, { r: Math.max(0, exitCell.r - 1), c: Math.max(0, exitCell.c - 1) }];
+    for (let bi = 0; bi < batCells.length; bi++) {
+      const bc = batCells[bi];
+      const sx = mzCellX(bc.c) + MZ_P * 0.28, sz = mzCellZ(bc.r) + MZ_P * 0.28;
+      B.addBox('woodDark', sx, MZ_Y + 0.36, sz, 0.32, 0.04, 0.32);
+      for (const ox of [-0.12, 0.12]) for (const oz of [-0.12, 0.12]) B.addBox('woodDark', sx + ox, MZ_Y + 0.17, sz + oz, 0.03, 0.34, 0.03);
+      W.addCollider(sx - 0.17, sx + 0.17, MZ_Y, MZ_Y + 0.4, sz - 0.17, sz + 0.17, 'stool');
+      const anchor = new THREE.Group();
+      anchor.position.set(sx, MZ_Y + 0.38, sz);
+      ctx.scene.add(anchor);
+      mgr.spawnLoot({ type: 'battery', label: '回廊矮凳上的 1 号电池', parent: anchor, localPos: new THREE.Vector3(0, 0.005, 0), isRevealed: () => true, aptIndex: -1 });
+    }
+
+    // Register maze cell waypoints into backroomsNavSpec (pure maze-internal links; ZERO links to main building or classic backrooms)
+    const mzWaypoints = [];
+    for (let r = 0; r < MZ_N; r++) for (let c = 0; c < MZ_N; c++) {
+      const id = `MZ_${r}_${c}`;
+      mzWaypoints.push({ id, x: mzCellX(c), y: MZ_Y, z: mzCellZ(r), props: { kind: 'mazeCell', isMazeCell: true, gridR: r, gridC: c } });
+      ctx.backroomsNavSpec.waypoints.push(mzWaypoints[mzWaypoints.length - 1]);
+    }
+    const linkM = (a, b) => ctx.backroomsNavSpec.links.push([a, b, { mazeLink: true }]);
+    for (let r = 0; r < MZ_N; r++) for (let c = 0; c < MZ_N; c++) {
+      if (c + 1 < MZ_N && mazeInfo.openH[r][c]) linkM(`MZ_${r}_${c}`, `MZ_${r}_${c + 1}`);
+      if (r + 1 < MZ_N && mazeInfo.openV[r][c]) linkM(`MZ_${r}_${c}`, `MZ_${r + 1}_${c}`);
+    }
+    // Link exit cell hub to a point right in front of exit door
+    const frontPt = { x: faceX + nx * 0.85, z: faceZ + nz * 0.85 };
+    ctx.backroomsNavSpec.waypoints.push({ id: 'MZ_exit_front', x: frontPt.x, y: MZ_Y, z: frontPt.z, props: { kind: 'mazeExitFront', isMazeCell: true } });
+    ctx.backroomsNavSpec.links.push(['MZ_' + exitCell.r + '_' + exitCell.c, 'MZ_exit_front', { mazeLink: true }]);
+
+    return { door, decor, nx, nz, frontPt, startCell: mazeInfo.startCell, exitCell };
+  })();
+
+  // Punishment runtime state & functions (event-driven, independent of fullDark / darkBound cleanup)
+  const punishRuntime = { beaconTimer: 4.5, ambientTimer: 8.0, startGuardTimer: 0 };
+
+  function startPunishment(kind = 'dark_chase') {
+    const g = ctx.game, player = ctx.player;
+    if (!g || !player || g.escaped || g.phase === 'finale') return false;
+    if (g.punishment && g.punishment.active) return false;
+    if (g.hide && g.hide.inCabinet && ctx.hideMgr) ctx.hideMgr.exit('entity_found');
+
+    // Compute safe return point on main-building stairwell landing of player's floor before capture
+    const fromFloorY = Math.max(0, Math.min(15, Math.round(player.pos.y / 3) * 3));
+    const cands = [[0, fromFloorY, 2.1], [0, fromFloorY, 1.05], [1.1, fromFloorY, 1.1], [-1.1, fromFloorY, 1.1], [0, 0, 2.1]];
+    let ret = { x: 0, y: fromFloorY, z: 2.1 };
+    for (const [cx, cy, cz] of cands) {
+      if (passablePoint(ctx, cx, cz, cy, 0.3)) { ret = { x: cx, y: cy, z: cz }; break; }
+    }
+
+    g.punishment = {
+      active: true, reason: kind, startedAt: g.playTime,
+      returnPos: ret, fromPos: { x: player.pos.x, y: player.pos.y, z: player.pos.z },
+      mazePos: { x: mzCellX(mazeInfo.startCell.c), y: MZ_Y, z: mzCellZ(mazeInfo.startCell.r) }
+    };
+    g.caughtPunishCount = (g.caughtPunishCount || 0) + 1;
+
+    // Make sure exit door starts closed each punishment
+    const d = mzExitSetup.door;
+    d.locked = false; d.open = false; d.angle = 0; d.targetAngle = 0; d.autoTimer = 0; d.spoofUntil = (g.playTime || 0) + 8;
+    d.group.rotation.y = d.closedRotY;
+
+    // Face along the open passage leading out of start cell
+    let fx = 0, fz = 1;
+    if (mazeInfo.openH[0][0]) { fx = 1; fz = 0; }
+    else if (mazeInfo.openV[0][0]) { fx = 0; fz = 1; }
+    teleportPlayerFeet(g.punishment.mazePos.x, MZ_Y, g.punishment.mazePos.z, fx, fz);
+    portalCooldown = 2.2;
+    punishRuntime.beaconTimer = 3.2;
+    punishRuntime.ambientTimer = 7.5;
+    state.punishmentCount = (state.punishmentCount || 0) + 1;
+
+    if (ctx.audio) {
+      ctx.audio.playClip('door_slam_heavy', { pos: { x: player.pos.x, y: MZ_Y + 1.5, z: player.pos.z }, volume: 1.0, refDist: 2.5, tag: 'punish_slam', priority: true });
+      ctx.audio.playClip('temple_bell', { pos: { x: player.pos.x - fx * 4, y: MZ_Y + 1.6, z: player.pos.z - fz * 4 }, volume: 0.85, rate: 0.62, refDist: 3, maxDist: 60, rolloff: 0.8, reverbSend: 1.1, tag: 'punish_bell', priority: true });
+    }
+    if (player) player.shakeTime = Math.max(player.shakeTime || 0, 0.85);
+    ctx.notify('［不存在的房间……跟着远处的钟声与敲门声找出口］', 5.0, true);
+    if (g.addNoteToLog) {
+      g.addNoteToLog('不存在的房间 · 回廊惩罚', '被它抓住后，醒来时在一间不在图纸上的迷宫回廊里。钥匙和电池都还在身上。每隔几秒远处会传来一声铜磬或敲门声——那是出口的方向。循着声音走出迷宫，推开写着「出口」的绿色铁门就能回到楼道。', 'place');
+    }
+    if (g.updateHUD) g.updateHUD(true);
+    if (ctx.fireHook) ctx.fireHook('punishmentStart', { kind, count: g.caughtPunishCount });
+    return true;
+  }
+
+  function completePunishment(reason = 'exit_door') {
+    const g = ctx.game, player = ctx.player;
+    if (!g || !player || !g.punishment || !g.punishment.active) return false;
+    const ret = g.punishment.returnPos;
+    let rx = ret.x, ry = ret.y, rz = ret.z;
+    if (!passablePoint(ctx, rx, rz, ry, 0.28)) { rx = 0; ry = 0; rz = 2.1; }
+    g.punishment = null;
+    teleportPlayerFeet(rx, ry, rz, 0, -1);
+    portalCooldown = 1.8;
+    // Brief 25s breather after escaping maze so player isn't chain-caught immediately on the landing
+    g.safeUntil = Math.max(g.safeUntil || 0, g.playTime + 25);
+    state.punishmentExitCount = (state.punishmentExitCount || 0) + 1;
+    state.lastPunishmentExitReason = reason;
+
+    if (ctx.audio) {
+      ctx.audio.playClip('door_slam_interior', { pos: { x: rx, y: ry + 1.2, z: rz - 1.2 }, volume: 0.8, tag: 'punish_return_door', priority: true });
+    }
+    ctx.notify('［推开铁门，你回到了老楼的楼道。］', 3.8, true);
+    if (!g.fullDark) markDarkBoundPortalsForCleanup(); else cleanFlaggedPortals();
+    if (g.updateHUD) g.updateHUD(true);
+    if (ctx.fireHook) ctx.fireHook('punishmentEnd', { reason });
+    return true;
+  }
+
+  function updatePunishment(dt, pPos) {
+    const g = ctx.game, player = ctx.player;
+    if (!g || !player || !g.punishment || !g.punishment.active) return;
+    // Keep walk mode inside punishment maze (cannot fly through maze walls via V)
+    if (player.mode === 'fly') { player.mode = 'walk'; }
+
+    // If player somehow left maze bounds via external teleport/fly, resolve cleanly
+    if (!api.contains(pPos) && player.pos.y > MZ_Y + 6) { completePunishment('left_maze_bounds'); return; }
+
+    // Exit condition: interact/open the maze exit door OR step right up to its open threshold
+    const d = mzExitSetup.door;
+    const fp = mzExitSetup.frontPt;
+    const nearFront = Math.hypot(pPos.x - fp.x, pPos.z - fp.z) < 0.95 && Math.abs(pPos.y - MZ_Y) < 1.2;
+    if ((d.open && Math.abs(d.angle) > 0.35) || (d.open && nearFront)) {
+      completePunishment('found_exit_door');
+      return;
+    }
+
+    const elapsed = g.playTime - g.punishment.startedAt;
+    if (elapsed > 180) { completePunishment('maze_time_release'); return; } // anti-stuck hard cap (timer pauses in modals)
+
+    // Exit-direction sound beacons (real temple bell & wood knocks from beyond exit door -> player navigates maze by ear)
+    punishRuntime.beaconTimer -= dt;
+    if (punishRuntime.beaconTimer <= 0) {
+      punishRuntime.beaconTimer = 6.5 + rng.next() * 3.5;
+      if (ctx.audio) {
+        const bPos = { x: d.hx + mzExitSetup.nx * 1.4, y: MZ_Y + 1.5, z: d.hz + mzExitSetup.nz * 1.4 };
+        if (rng.chance(0.6)) {
+          ctx.audio.playClip('temple_bell', { pos: bPos, volume: 0.72, rate: 0.92, refDist: 3.8, maxDist: 80, rolloff: 0.72, reverbSend: 0.9, tag: 'maze_exit_beacon' });
+        } else {
+          ctx.audio.playClip('knock_wood', { pos: bPos, volume: 0.95, rate: 0.9, refDist: 4.2, maxDist: 85, rolloff: 0.68, reverbSend: 0.8, tag: 'maze_exit_beacon' });
+        }
+      }
+    }
+
+    // Dread ambience inside maze: distant sobs, whispers or footsteps from behind/side corridors (no lethal entity inside maze)
+    punishRuntime.ambientTimer -= dt;
+    if (punishRuntime.ambientTimer <= 0) {
+      punishRuntime.ambientTimer = 8 + rng.next() * 7;
+      if (ctx.audio) {
+        const yaw = player.yaw + (rng.chance(0.5) ? 1 : -1) * rng.range(1.4, 2.6);
+        const p = { x: pPos.x - Math.sin(yaw) * 3.5, y: MZ_Y + 1.4, z: pPos.z - Math.cos(yaw) * 3.5 };
+        const pickC = rng.pick(['sob_soft', 'whisper_creepy', 'wood_stress_2', 'breath_heavy']);
+        ctx.audio.playClip(pickC, { pos: p, volume: 0.6, refDist: 1.8, maxDist: 28, tag: 'maze_dread' });
+      }
+    }
+  }
+
   // ---------------- Dark-session hooks & internal state ----------------
   const darkTrack = { wasFullDark: false, timer: 0, guaranteeDone: false, guaranteeDelay: 7, nextAmbientAt: 34, altKind: 'room' };
 
@@ -1268,7 +1600,9 @@ export function buildBackrooms(ctx) {
     state,
 
     contains(pos) {
-      if (!pos || pos.y < FLOOR_Y - 1.4 || pos.y > CEIL_Y + 0.35) return false;
+      if (!pos) return false;
+      if (inMazeBounds(pos)) return true; // punishment maze wing at y=-66 is also part of the other-space domain
+      if (pos.y < FLOOR_Y - 1.4 || pos.y > CEIL_Y + 0.35) return false;
       for (const r of ctx.backroomsRooms) {
         const wb = r._worldBounds;
         if (pos.x >= wb.minX - 0.3 && pos.x <= wb.maxX + 0.3 && pos.z >= wb.minZ - 0.3 && pos.z <= wb.maxZ + 0.3) return true;
@@ -1279,6 +1613,7 @@ export function buildBackrooms(ctx) {
     isPlayerInside(pos) { return (pos || (ctx.player && ctx.player.pos)) ? api.contains(pos || ctx.player.pos) : false; },
 
     labelFor(pos) {
+      if (inMazeBounds(pos)) return '不存在的房间 · 回廊迷宫';
       for (const r of ctx.backroomsRooms) {
         const wb = r._worldBounds;
         if (pos.x >= wb.minX - 0.1 && pos.x <= wb.maxX + 0.1 && pos.z >= wb.minZ - 0.1 && pos.z <= wb.maxZ + 0.1) return r.zoneLabel;
@@ -1302,6 +1637,20 @@ export function buildBackrooms(ctx) {
     _debug: { fullMountCheck, wallSolidBehind },
 
     returnToBuilding,
+    startPunishment,
+    completePunishment,
+    isPunishmentActive() { return !!(ctx.game && ctx.game.punishment && ctx.game.punishment.active); },
+    mazeInfo() {
+      const d = mzExitSetup.door;
+      return {
+        floorY: MZ_Y, startCell: { ...mazeInfo.startCell }, exitCell: { ...mazeInfo.exitCell },
+        shortestSteps: mazeInfo.exitDist,
+        startPos: { x: mzCellX(mazeInfo.startCell.c), y: MZ_Y, z: mzCellZ(mazeInfo.startCell.r) },
+        exitDoorId: d.id, exitDoorPos: { x: (d.hx + d.width * Math.cos(d.closedRotY) / 2), y: MZ_Y, z: d.hz },
+        exitFront: { x: mzExitSetup.frontPt.x, y: MZ_Y, z: mzExitSetup.frontPt.z },
+        bounds: { ...mzBounds }
+      };
+    },
     evaluateBackroomsTarget,
     isPointReachableFromPlayer(targetPos, fromPos) { return evaluateBackroomsTarget(targetPos, fromPos).reachable; },
     detectorDistanceTo(targetPos, fromPos) { const r = evaluateBackroomsTarget(targetPos, fromPos); return r.reachable ? r.distance : Infinity; },
@@ -1316,7 +1665,8 @@ export function buildBackrooms(ctx) {
     findNodeForPoint(pos) {
       if (!api.contains(pos)) return null;
       let best = null, bd = Infinity;
-      for (const w of waypoints) {
+      const pool = pos.y < (MZ_Y + 3.5) ? waypoints.filter(w => w.props && w.props.isMazeCell) : waypoints.filter(w => !(w.props && w.props.isMazeCell));
+      for (const w of pool) {
         const d = Math.hypot(w.x - pos.x, w.z - pos.z) + Math.abs(w.y - pos.y) * 2;
         if (d < bd) { bd = d; best = w.id; }
       }
@@ -1336,6 +1686,7 @@ export function buildBackrooms(ctx) {
       if (!g || !player) return;
       const pPos = player.pos;
       const inside = api.contains(pPos);
+      updatePunishment(dt, pPos);
 
       // Keep return doors permanently open & unlocked so they can never trap player
       for (const rd of returnDoors) {
@@ -1431,6 +1782,7 @@ export function buildBackrooms(ctx) {
         } else {
           for (const rd of returnDoors) {
             const tx = rd.tx, tz = rd.tz;
+            if (Math.abs(pPos.y - rd.floorY) > 1.5) continue;
             if (insideTriggerRect(pPos, rd.face, rd.nx, rd.nz, tx, tz, 0.04, 0.88, 0.58)) {
               returnToBuilding(rd.id);
               break;
@@ -1451,7 +1803,7 @@ export function buildBackrooms(ctx) {
       }
 
       // Full-dark spontaneous portal spawning (guarantee while detector uncollected + restrained occasional extras)
-      if (g.fullDark && g.phase !== 'finale' && !g.escaped) {
+      if (g.fullDark && g.phase !== 'finale' && !g.escaped && !(g.punishment && g.punishment.active)) {
         if (!darkTrack.wasFullDark) {
           darkTrack.wasFullDark = true; darkTrack.timer = 0; darkTrack.guaranteeDone = false;
           darkTrack.guaranteeDelay = 5.5 + rng.next() * 4.5; darkTrack.nextAmbientAt = 30 + rng.next() * 16;

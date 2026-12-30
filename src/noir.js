@@ -57,7 +57,7 @@ export function setupFront(overlay, startBtn) {
         const action = d.locked ? (game.keysHeld.has(d.keyId) ? '开锁' : '锁着') : d.open ? '关门' : '开门';
         return 'E　' + action;
       }
-      if (info.type === 'switch') return 'E　开关';
+      if (info.type === 'switch') return info.sw && info.sw.roomLamp ? (info.sw.roomLamp.roomOn ? 'E　关灯' : 'E　开灯') : 'E　开关';
       return info.text.split('（')[0].replace(/^\[E\]\s*/, 'E　');
     },
     update(game, player) {

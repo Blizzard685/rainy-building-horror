@@ -35,7 +35,7 @@
 
 ## 2. 微动静与音效素材来源（对应模块二、三）
 
-- **全部微动静与探测仪音效均来自 Freesound 上的真实录音（非合成音）**，原始录音许可均为 **CC0 1.0**。
+- **全部微动静、拍手、门响、脚步、环境压迫层与探测仪音效均来自 Freesound 上的真实录音（非合成音）**，原始录音许可均为 **CC0 1.0**（共 55 项内联音频）。
 - 统一处理：用 ffmpeg 裁切有效片段、单声道 44.1kHz、响度归一化（loudnorm 至 -14~-20 LUFS、真峰值 -1.5 dBTP）并加首尾淡入淡出，编码为 OGG Vorbis（q2）内联。
 - 统一空间感：所有微动静经 WebAudio `PannerNode`（`panningModel = HRTF`）输出方向感，并按玩家所在区域（楼梯间/室内/后室）送入共享 `ConvolverNode` 房间混响总线，保证音色与空间混响一致。盖革单发咔哒声从同一段真实盖革管录音中截取 3 个独立脉冲（约 53ms），由代码按与钥匙距离控制触发间隔（这是计数器的工作原理，不是合成音效）。
 
@@ -72,12 +72,39 @@
 | `geiger_click1` | 探测仪：单次真实盖革管咔哒声 1（按距离改变间隔） | Freesound - civil defense geiger counter_lionel electronic labs model 6b.wav by parabolix（单发硬件咔哒声截取） | parabolix / #417424 | CC0 | 单发脉冲截取（约 53ms）（内联时长 0.053s） | [Freesound 来源页](https://freesound.org/people/parabolix/sounds/417424/) |
 | `geiger_click2` | 探测仪：单次真实盖革管咔哒声 2 | Freesound - civil defense geiger counter_lionel electronic labs model 6b.wav by parabolix（单发硬件咔哒声截取） | parabolix / #417424 | CC0 | 单发脉冲截取（约 53ms）（内联时长 0.053s） | [Freesound 来源页](https://freesound.org/people/parabolix/sounds/417424/) |
 | `geiger_click3` | 探测仪：单次真实盖革管咔哒声 3 | Freesound - civil defense geiger counter_lionel electronic labs model 6b.wav by parabolix（单发硬件咔哒声截取） | parabolix / #417424 | CC0 | 单发脉冲截取（约 53ms）（内联时长 0.053s） | [Freesound 来源页](https://freesound.org/people/parabolix/sounds/417424/) |
+| `clap_1` | 真实拍手录音 1（近场清脆单拍） | Clap-9.wav by Sorinious_Genious | Sorinious_Genious / #561119 | CC0 | 0.0s + 0.34s（内联时长 0.34s） | [Freesound 来源页](https://freesound.org/people/Sorinious_Genious/sounds/561119/) |
+| `clap_2` | 真实拍手录音 2（不同手掌力度/腔体） | Single clap by randbsoundbites | randbsoundbites / #789991 | CC0 | 0.51s + 0.34s（内联时长 0.34s） | [Freesound 来源页](https://freesound.org/people/randbsoundbites/sounds/789991/) |
+| `clap_3` | 真实拍手录音 3（室内单人拍手单拍截取） | Solo Clap by OwlStorm | OwlStorm / #151219 | CC0 | 1.12s + 0.34s（从 Solo Clap 中截取单次拍手）（内联时长 0.34s） | [Freesound 来源页](https://freesound.org/people/OwlStorm/sounds/151219/) |
+| `clap_4` | 真实拍手录音 4（单人鼓掌单拍截取） | Single applause.wav by RanneM | RanneM / #475559 | CC0 | 0.60s + 0.34s（从 Single applause 中截取首次单拍）（内联时长 0.34s） | [Freesound 来源页](https://freesound.org/people/RanneM/sounds/475559/) |
+| `roar_angry` | 人类愤怒怒吼/呵斥真人录音 A（扰动累积重事件） | Reproach yell  by joseppujol | joseppujol / #221549 | CC0 | 0.60s + 2.6s（内联时长 2.6s） | [Freesound 来源页](https://freesound.org/people/joseppujol/sounds/221549/) |
+| `roar_angry_2` | 人类愤怒嘶吼真人录音 B（干声录制，自带空间混响由引擎叠加） | Kingly Yell - NO reverb.wav by WelvynZPorterSamples | WelvynZPorterSamples / #623449 | CC0 | 0.52s + 2.4s（内联时长 2.4s） | [Freesound 来源页](https://freesound.org/people/WelvynZPorterSamples/sounds/623449/) |
+| `roar_sharp` | 短促尖锐惊吼真人录音（近处突发惊吓/窥视缩回） | MAN SCREAM by queen_westeros | queen_westeros / #222582 | CC0 | 0.0s + 0.68s（内联时长 0.68s） | [Freesound 来源页](https://freesound.org/people/queen_westeros/sounds/222582/) |
+| `heartbeat_loop` | 真实心跳录音（80 BPM，4 个完整心动周期无缝循环，黑暗压迫底声） | heartbeat-80bpm.wav by loudernoises | loudernoises / #332820 | CC0 | 2.0s + 3.02s（4×0.755s 整周期截取 + 0.12s 交叉淡化无缝循环）（内联时长 3.02s） | [Freesound 来源页](https://freesound.org/people/loudernoises/sounds/332820/) |
+| `dark_rumble` | 真实低频轰鸣环境录音（可循环氛围底声，黑暗惩罚压迫层） | Low Rumble - loopable ambiance by lennartgreen | lennartgreen / #638914 | CC0 | 2.0s + 9.0s（0.8s 交叉淡化无缝循环）（内联时长 9.0s） | [Freesound 来源页](https://freesound.org/people/lennartgreen/sounds/638914/) |
+| `knock_wood` | 真实木上敲击三下录音（恐怖小动静：半夜敲门/敲墙） | Knock on Door/Wood ｜ Knocking 3 Times on Wood.mp3 by sukondi | sukondi / #553297 | CC0 | 0.2s + 1.4s（内联时长 1.4s） | [Freesound 来源页](https://freesound.org/people/sukondi/sounds/553297/) |
+| `knock_single` | 真实单次木头敲击声（短促回应敲击） | SingleKnock_Wood by NoisyRedFox | NoisyRedFox / #742356 | CC0 | 0.0s + 0.20s（内联时长 0.2s） | [Freesound 来源页](https://freesound.org/people/NoisyRedFox/sounds/742356/) |
+| `knock_soft` | 真实木面轻敲录音（闷响敲门/隔墙回应） | Knocking on wood.m4a by evedel | evedel / #517514 | CC0 | 0.5s + 1.7s（内联时长 1.7s） | [Freesound 来源页](https://freesound.org/people/evedel/sounds/517514/) |
+| `temple_bell` | 真实寺庙铜钟/铜磬敲击与余音录音（中式灵堂与黑暗惩罚丧钟） | temple_bell_002.wav by tec_studio | tec_studio / #668647 | CC0 | 0.0s + 6.5s（内联时长 6.5s） | [Freesound 来源页](https://freesound.org/people/tec_studio/sounds/668647/) |
+| `brass_bell` | 真实黄铜铃短响录音（中式祭台铜铃/引魂铃） | brass_bell_01_take7 by nicola_ariutti | nicola_ariutti / #331676 | CC0 | 0.0s + 0.9s（内联时长 0.9s） | [Freesound 来源页](https://freesound.org/people/nicola_ariutti/sounds/331676/) |
+| `sob_cry` | 真实女人哭泣声录音（灵堂/黑暗哭丧） | crying woman.wav by AlucardsBride | AlucardsBride / #172738 | CC0 | 2.0s + 4.5s（内联时长 4.5s） | [Freesound 来源页](https://freesound.org/people/AlucardsBride/sounds/172738/) |
+| `sob_soft` | 真实低声啜泣录音（暗处/祭台低泣） | Woman crying by akoecreative | akoecreative / #790620 | CC0 | 2.5s + 3.2s（内联时长 3.2s） | [Freesound 来源页](https://freesound.org/people/akoecreative/sounds/790620/) |
+| `wood_stress_1` | 真实木头吱呀声录音 A（替代合成锯齿波音效） | Wood Creak Single V10 by Rudmer_Rotteveel | Rudmer_Rotteveel / #506665 | CC0 | 0.0s + 0.85s（内联时长 0.85s） | [Freesound 来源页](https://freesound.org/people/Rudmer_Rotteveel/sounds/506665/) |
+| `wood_stress_2` | 真实木头吱呀声录音 B（替代合成锯齿波音效） | 2022-02-06 wood creak 4.wav by sit_walk | sit_walk / #618082 | CC0 | 0.0s + 1.35s（内联时长 1.35s） | [Freesound 来源页](https://freesound.org/people/sit_walk/sounds/618082/) |
+| `wood_stress_3` | 真实地板木节受力吱呀声录音 C（脚步/相框异变细节） | Creak_floorboard 31.wav by deleted_user_2104797 | deleted_user_2104797 / #164523 | CC0 | 0.04s + 0.55s（内联时长 0.55s） | [Freesound 来源页](https://freesound.org/people/deleted_user_2104797/sounds/164523/) |
+| `paper_rustle` | 真实纸张摩擦沙沙声录音（翻纸/纸钱飘落） | rustling paper.wav by keweldog | keweldog / #181774 | CC0 | 0.5s + 1.6s（内联时长 1.6s） | [Freesound 来源页](https://freesound.org/people/keweldog/sounds/181774/) |
+| `gasp_breath` | 真实短促惊吸一口气声录音（窥视缩回/黑暗惊吓） | Gasps01 by falcospizaetus | falcospizaetus / #489916 | CC0 | 0.82s + 1.3s（截取单次惊吸气）（内联时长 1.3s） | [Freesound 来源页](https://freesound.org/people/falcospizaetus/sounds/489916/) |
+| `step_concrete_1` | 真实水泥地单步声 1（玩家脚步/暗处脚步） | Freesound - Footsteps on concrete by florianreichelt by florianreichelt | florianreichelt / #459964 | CC0 | 从 #459964 0.10s 处截取单步 0.34s（内联时长 0.34s） | [Freesound 来源页](https://freesound.org/people/florianreichelt/sounds/459964/) |
+| `step_concrete_2` | 真实水泥地单步声 2（玩家脚步/暗处脚步） | Freesound - Footsteps on concrete by florianreichelt by florianreichelt | florianreichelt / #459964 | CC0 | 从 #459964 0.78s 处截取单步 0.34s（内联时长 0.34s） | [Freesound 来源页](https://freesound.org/people/florianreichelt/sounds/459964/) |
+| `step_concrete_3` | 真实水泥地单步声 3（玩家脚步/暗处脚步） | Freesound - Footsteps on concrete by florianreichelt by florianreichelt | florianreichelt / #459964 | CC0 | 从 #459964 2.14s 处截取单步 0.34s（内联时长 0.34s） | [Freesound 来源页](https://freesound.org/people/florianreichelt/sounds/459964/) |
 
 ## 3. 游戏内查看与可追溯性
 
-- 游戏内按 `Tab`，左页下方展开「素材来源与许可」，可查看 20 项图像与 31 项音频。
+- 游戏内按 `Tab`，左页下方展开「素材来源与许可」，可查看 20 项图像与 55 项音频。
 - 浏览器控制台执行 `window.__rain.assetCredits` 可直接读取 `image` 与 `audio` 两份完整机器可读来源对象（含标题、作者、许可、URL、尺寸/裁切参数）。
-- 再生成脚本：`scripts/prepare_assets.py`（读取工作区外调研素材目录，输出 `src/generated/imageAssets.js` 与 `src/generated/audioClips.js`）。
+- 再生成脚本：`scripts/prepare_assets.py`：
+  - 若存在旧外部调研素材目录（`LOU_ASSETS_RESEARCH`，默认 `D:\临时下载\lou_assets_research`），全量重建图像与原 31 项音频后叠加内置音频；
+  - 若无外部调研目录，保留 `src/generated/audioClips.js` 中已内联的 CC0 条目并确定性地叠加/覆盖 `assets/audio/cc0/` 中仓库内置的真实录音切片（无损 FLAC/WAV + `manifest.json` 来源元数据，可离线复现）输出 `src/generated/audioClips.js`；`imageAssets.js` 保持不变。
+  - 新增的 24 项录音（拍手 ×4、怒吼/惊吼 ×3、心跳循环、低频轰鸣循环、木敲击 ×3、寺庙铜磬、铜铃、哭泣 ×2、真实木头吱呀 ×3、纸张摩擦、惊吸气、水泥单步 ×3）原始无损切片与授权清单位于 `assets/audio/cc0/`。
 ## 4. 雨夜主菜单与表面细节
 
 | 文件 | 用途 | 来源与作者 | 许可 |

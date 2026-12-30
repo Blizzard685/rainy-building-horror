@@ -19,7 +19,7 @@ const GAZE_SPECS = [
 const JUMPSCARE_KEYS = ['js_ghost', 'js_tall', 'js_red'];
 const DUAL_IDS = [1, 2, 3];
 
-const WEIGHTS = { jumpscare: 30, dualImage: 26, gaze: 22, backroomsEntity: 8, impossibleRoom: 7, roomMutation: 7 };
+const WEIGHTS = { jumpscare: 28, dualImage: 24, gaze: 20, backroomsEntity: 8, impossibleRoom: 8, roomMutation: 12 };
 
 export function createAnomalySystem(ctx) {
   const seed = ((ctx.gameSeed || 20261225) ^ 0x66cc9944) >>> 0;
@@ -59,7 +59,10 @@ export function createAnomalySystem(ctx) {
     mutationCleanups: 0,
     lastEvent: null,
     roomMutationThisSession: 0,
-    disabledCollidersOnCleanup: 0
+    disabledCollidersOnCleanup: 0,
+    guaranteeRitualTried: 0,
+    ritualAwakenings: 0,
+    paperScatters: 0
   };
 
   let activeRecords = [];
@@ -87,6 +90,8 @@ export function createAnomalySystem(ctx) {
     shared.incenseMat = new THREE.MeshStandardMaterial({ color: 0x7a281c, roughness: 0.8 });
     shared.whiteFlowerMat = new THREE.MeshStandardMaterial({ color: 0xded9cb, roughness: 0.9 });
     shared.memPortraitMat = new THREE.MeshStandardMaterial({ map: getTex(ctx, 'gaze_2'), color: 0x9d9d9d, roughness: 0.85 });
+    shared.blackClothMat = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.95, emissive: 0x000000 });
+    shared.smokeMat = new THREE.MeshStandardMaterial({ color: 0x8f969c, transparent: true, opacity: 0.085, roughness: 1, depthWrite: false, emissive: 0x000000 });
     shared.talismanMat = null; // canvas texture cached below
 
     // Spirit money texture (yellow joss paper with coin square-hole print)
@@ -856,11 +861,15 @@ export function createAnomalySystem(ctx) {
     // Dark backing board behind portrait & characters so it reads clearly in flashlight
     box(shared.impDoorDarkMat, 1.16, 1.12, 0.02, 0, 0.86, bz + 0.012);
 
-    // Memorial portrait on backing board
+    // Memorial portrait on backing board — per-altar material so each portrait can animate to horror independently
     box(shared.impDoorDarkMat, 0.34, 0.45, 0.03, 0, 0.89, bz + 0.03);
-    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.38), shared.memPortraitMat);
+    const portraitMat = new THREE.MeshStandardMaterial({ map: getTex(ctx, 'gaze_2'), color: 0x9d9d9d, roughness: 0.85, emissive: 0x000000 });
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.38), portraitMat);
     pm.position.set(0, 1.11, bz + 0.048);
     group.add(pm);
+    // Traditional black mourning gauze ribbon (黑纱) draped across top corner of memorial portrait
+    const gauze = box(shared.blackClothMat, 0.38, 0.055, 0.012, -0.015, 1.24, bz + 0.058);
+    gauze.rotation.z = -0.38;
 
     // 奠/祭 plaque on upper part of backdrop + side banners hanging from crossbar
     box(isRed ? shared.dianRedMat : shared.dianWhiteMat, 0.3, 0.3, 0.01, 0, 1.56, bz + 0.035);
@@ -873,13 +882,24 @@ export function createAnomalySystem(ctx) {
       group.add(fl);
     }
 
-    // White candles pair + small orange flames (non-emissive material, lit by flashlight)
+    // White candles pair + small orange flames (non-emissive material, lit by flashlight; animated flicker)
+    const flames = [];
     for (const cx of [-0.44, 0.44]) {
       cyl(shared.bronzeMat, 0.042, 0.05, 0.035, cx, 0.88, 0.04, 10);
       cyl(shared.whiteCandleMat, 0.022, 0.024, 0.2, cx, 0.915, 0.04, 10);
       const fl = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.035, 8), shared.flameMat);
       fl.position.set(cx, 1.135, 0.04);
       group.add(fl);
+      flames.push(fl);
+    }
+    // Incense smoke wisps (non-emissive MeshStandardMaterial — only visible when flashlight/lamp/lightning shines on them)
+    const smokePuffs = [];
+    const smokeGeo = new THREE.IcosahedronGeometry(0.028, 1);
+    for (let s = 0; s < 3; s++) {
+      const sm = new THREE.Mesh(smokeGeo, shared.smokeMat);
+      sm.position.set(0, 1.28 + s * 0.26, 0.14);
+      group.add(sm);
+      smokePuffs.push(sm);
     }
 
     // Incense burner + 3 incense sticks
@@ -905,7 +925,7 @@ export function createAnomalySystem(ctx) {
     const halfD = Math.abs(spot.w * Math.sin(spot.rotY)) / 2 + Math.abs(spot.d * Math.cos(spot.rotY)) / 2;
     const col = ctx.world.addCollider(spot.wx - halfW, spot.wx + halfW, room.floorY, room.floorY + 1.96, spot.wz - halfD, spot.wz + halfD, 'altar');
 
-    return { group, col };
+    return { group, col, flames, smokePuffs, portraitMat, pm };
   }
 
   function mutateRoom(room, apt, variantIdx = null, source = 'scheduler') {
@@ -913,15 +933,23 @@ export function createAnomalySystem(ctx) {
     const variant = variantIdx !== null ? variantIdx : rng.int(0, 1);
     const spot = findAltarSpot(room, apt);
     if (!spot) return null;
-    const { group, col } = buildRitualAltar(room, spot, variant);
+    const built = buildRitualAltar(room, spot, variant);
+    const { group, col } = built;
     const g = ctx.game;
 
     const rec = {
       type: 'roomMutation', variantId: variant, group, colliders: [col], room, apt, spot,
+      portraitMat: built.portraitMat, pm: built.pm, flames: built.flames, smokePuffs: built.smokePuffs,
+      flutter: [], scatterCount: 0, awakened: false, portraitHorrorTimer: 0, lastClapAnswerAt: -99,
+      bellDone: false, closeCryDone: false, lastScatterAt: -99, animTime: rng.next() * 20,
+      normalPortraitTex: getTex(ctx, 'gaze_2'), horrorPortraitTex: getTex(ctx, 'dual_2_horror'),
       playerInRoomAtSpawn: false,
       cleanup() {
+        for (const f of rec.flutter) { if (f.mesh.parent) f.mesh.parent.remove(f.mesh); f.mesh.geometry.dispose(); }
+        rec.flutter.length = 0;
         if (group.parent) group.parent.remove(group);
         disposeGroupGeometries(group);
+        rec.portraitMat.dispose();
         for (const c of rec.colliders) { if (c && c.enabled !== false) { c.enabled = false; state.disabledCollidersOnCleanup++; } }
       }
     };
@@ -940,31 +968,193 @@ export function createAnomalySystem(ctx) {
     return addRecord(rec);
   }
 
-  function spawnRoomMutation(variantIdx = null) {
+  function spawnRoomMutation(variantIdx = null, allowCurrentUnvisited = true) {
     const g = ctx.game;
-    if (!g || !g.roomVisits || !g.roomVisits.size) return null;
-    // Candidate visited rooms (count >= 1 before current full dark) with unlocked entry door
+    if (!g) return null;
+    const visits = g.roomVisits || new Map();
+    const p = ctx.player.pos;
     const cands = [];
     for (const apt of ctx.apartments3) {
       const ed = ctx.entryDoors3[apt.aptIndex];
       if (!ed || ed.locked) continue;
       for (const r of apt.rooms) {
-        if (r.isSecret || r.isBackrooms || r.isMezz || r.role === 'foyer') continue;
+        if (r.isSecret || r.isBackrooms || r.isMezz || r.role === 'foyer' || !r.freePoint) continue;
         const rk = apt.aptIndex + ':' + r.id;
-        const info = g.roomVisits.get(rk);
-        if (!info || info.count < 1) continue;
+        const info = visits.get(rk);
+        const visited = info && info.count >= 1;
+        if (!visited && !allowCurrentUnvisited) continue;
         if (activeRecords.some(rec => rec.type === 'roomMutation' && rec.room === r)) continue;
-        const d = Math.hypot(apt.planToWorldX(r.freePoint.u) - ctx.player.pos.x, r.z0 - ctx.player.pos.z);
-        cands.push({ r, apt, d, prefer: info.count >= 2 ? 1 : 0 });
+        const d = Math.hypot(apt.planToWorldX(r.freePoint.u) - p.x, r.z0 - p.z) + Math.abs(r.floorY - p.y) * 2.5;
+        if (d > 45) continue;
+        // Strongly prefer player's current or recently visited rooms so altars appear where the player actually goes
+        const isCurrent = Math.abs(r.floorY - p.y) < 1.2 && apt.planToWorldX(r.u0) !== apt.planToWorldX(r.u1) && (r.u0 - 0.3 <= Math.abs(p.x) - 2.2 && Math.abs(p.x) - 2.2 <= r.u1 + 0.3 && r.z0 - 0.3 <= p.z && p.z <= r.z1 + 0.3);
+        cands.push({ r, apt, d, prefer: isCurrent ? 2 : (info && info.count >= 2 ? 1 : 0) });
       }
     }
     cands.sort((a, b) => (b.prefer - a.prefer) || (a.d - b.d));
-    const top = cands.slice(0, Math.min(6, cands.length));
+    const top = cands.slice(0, Math.min(8, cands.length));
     for (const c of top) {
       const rec = mutateRoom(c.r, c.apt, variantIdx, 'scheduler');
       if (rec) return rec;
     }
     return null;
+  }
+
+  // Make Chinese ritual altars ACTIVE during darkness punishment: black-gauze memorial portrait turning horror,
+  // candle flicker, rising incense smoke, falling spirit money paper, temple bell / paper rustle / weeping audio stages.
+  function updateRitual(rec, dt) {
+    rec.animTime += dt;
+    const t = rec.animTime;
+    const g = ctx.game, pPos = ctx.player.pos;
+    const ax = rec.spot.wx, ay = rec.room.floorY, az = rec.spot.wz;
+    const d = Math.hypot(pPos.x - ax, pPos.z - az);
+    const dy = Math.abs(pPos.y - ay);
+
+    // Candle flames sway & flicker harder as player approaches
+    for (let i = 0; i < rec.flames.length; i++) {
+      const fl = rec.flames[i];
+      const boost = d < 6 ? (1 + (6 - d) * 0.22) : 1;
+      fl.scale.set(0.85 + Math.sin(t * 23 + i * 4) * 0.2, (0.8 + Math.sin(t * 17 + i * 7) * 0.32) * boost, 0.85);
+      fl.rotation.z = Math.sin(t * 11 + i * 3) * (d < 5 ? 0.42 : 0.16);
+    }
+    // Incense smoke rises & expands gently (only visible under player light sources since non-emissive)
+    for (let i = 0; i < rec.smokePuffs.length; i++) {
+      const sm = rec.smokePuffs[i], f = ((t * 0.16 + i * 0.33) % 1);
+      sm.position.set(Math.sin(t * 1.3 + i * 2.1) * 0.05 * f, 1.28 + f * 1.0, 0.14 + Math.cos(t * 1.1 + i) * 0.02 * f);
+      sm.scale.setScalar(0.5 + f * 1.6);
+      sm.visible = f < 0.92;
+    }
+
+    if (dy > 4.5) return; // player on another floor: animate visuals only, skip positional scares
+
+    const portraitPos = { x: ax, y: ay + 1.11, z: az };
+    const litNow = isFlashOnTarget(rec.pm.getWorldPosition(new THREE.Vector3())) || isLightningLit(rec.group.position) || (ctx.atmosphere && !ctx.game.fullDark);
+    const viewAng = angleFromViewDeg(new THREE.Vector3(portraitPos.x, portraitPos.y, portraitPos.z));
+
+    // Stage 1 (<9m): funeral temple bell + cold wind from the altar
+    if (d < 9 && !rec.bellDone) {
+      rec.bellDone = true;
+      ctx.audio.playClip('temple_bell', { pos: { x: ax, y: ay + 1.2, z: az }, volume: 0.85, rate: 0.88, refDist: 3.0, maxDist: 50, rolloff: 1.1, reverbSend: 0.85, tag: 'ritual_bell_live', priority: true });
+      ctx.audio.playClip('wind_interior', { pos: { x: ax, y: ay + 2.0, z: az }, volume: 0.36, refDist: 3.5, tag: 'ritual_cold_wind' });
+    }
+    // Stage 2 (<5m): paper money rustles and falls from above altar onto floor
+    if (d < 5 && rec.scatterCount < 3 && t - rec.lastScatterAt > 22) {
+      rec.lastScatterAt = t;
+      spawnPaperFlutter(rec);
+      ctx.audio.playClip('paper_rustle', { pos: { x: ax, y: ay + 1.2, z: az }, volume: 0.95, rate: 0.95, refDist: 2.0, tag: 'ritual_paper_rustle', priority: true });
+    }
+    // Stage 3 (<2.6m): portrait weeps / turns horror, eerie sobbing
+    if (d < 2.6 && !rec.closeCryDone) {
+      rec.closeCryDone = true;
+      rec.awakened = true;
+      rec.portraitHorrorTimer = 5.0;
+      state.ritualAwakenings++;
+      ctx.audio.playClip('sob_cry', { pos: { x: ax, y: ay + 1.1, z: az }, volume: 0.9, rate: 0.92, refDist: 1.6, maxDist: 30, tag: 'ritual_portrait_weep', priority: true });
+    }
+    if (d > 7) rec.closeCryDone = false;
+
+    // Clap near an awakened altar -> it answers with three knocks from under/behind the altar table!
+    if (g.clapCount !== rec._lastSeenClap) {
+      const isFirstSeen = rec._lastSeenClap === undefined;
+      rec._lastSeenClap = g.clapCount;
+      if (!isFirstSeen && d < 7.5 && t - rec.lastClapAnswerAt > 12) {
+        rec.lastClapAnswerAt = t;
+        rec.awakened = true;
+        rec.portraitHorrorTimer = Math.max(rec.portraitHorrorTimer, 2.6);
+        scheduleLocal(0.65, () => {
+          ctx.audio.playClip('knock_wood', { pos: { x: ax, y: ay + 0.6, z: az }, volume: 0.92, rate: 0.8, refDist: 1.8, tag: 'ritual_knock_reply', priority: true });
+        });
+      }
+    }
+
+    // Portrait skin state: horror while close / answering clap / unlit after awakened
+    if (rec.portraitHorrorTimer > 0) rec.portraitHorrorTimer -= dt;
+    let wantHorror = rec.portraitHorrorTimer > 0;
+    if (!wantHorror && rec.awakened) {
+      if (litNow) wantHorror = false;
+      else if (viewAng > 48 || g.fullDark) wantHorror = true;
+    }
+    const targetMap = wantHorror ? rec.horrorPortraitTex : rec.normalPortraitTex;
+    if (rec.portraitMat.map !== targetMap) {
+      rec.portraitMat.map = targetMap;
+      rec.portraitMat.color.setRGB(wantHorror ? 0xc8b8b0 : 0x9d9d9d, wantHorror ? 0xa89890 : 0x9d9d9d, wantHorror ? 0xa89890 : 0x9d9d9d);
+    }
+
+    // Animate falling spirit money papers
+    for (let i = rec.flutter.length - 1; i >= 0; i--) {
+      const fp = rec.flutter[i];
+      if (fp.landed) continue;
+      fp.t += dt;
+      if (fp.t < 0) continue;
+      fp.mesh.visible = true;
+      const k = Math.max(0, Math.min(1, fp.t / fp.dur));
+      fp.mesh.position.y = fp.startY + (0.016 - fp.startY) * (k * k) + Math.sin(fp.t * 6 + i) * 0.05 * (1 - k);
+      fp.mesh.position.x = fp.baseX + Math.sin(fp.t * 3.5 + i) * 0.18 * (1 - k);
+      fp.mesh.position.z = fp.baseZ + Math.cos(fp.t * 2.8 + i) * 0.14 * (1 - k);
+      fp.mesh.rotation.z = fp.rot0 + Math.sin(fp.t * 7 + i) * 0.5 * (1 - k);
+      fp.mesh.rotation.x = (1 - k) * Math.sin(fp.t * 5 + i) * 0.6 - Math.PI / 2 * k;
+      if (k >= 1) { fp.landed = true; fp.mesh.rotation.set(-Math.PI / 2, 0, fp.rot0); fp.mesh.position.y = 0.014; }
+    }
+  }
+
+  function scheduleLocal(delaySec, fn) {
+    const at = ctx.game ? ctx.game.playTime + delaySec : 0;
+    localTimers.push({ at, fn });
+  }
+  const localTimers = [];
+
+  function spawnPaperFlutter(rec) {
+    state.paperScatters++;
+    rec.scatterCount++;
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      const geo = new THREE.PlaneGeometry(0.095, 0.135);
+      const mesh = new THREE.Mesh(geo, shared.moneyMat);
+      const spreadA = (i / count) * Math.PI * 2 + rng.next() * 0.4;
+      const baseX = Math.cos(spreadA) * (0.15 + rng.next() * 0.65), baseZ = Math.sin(spreadA) * (0.15 + rng.next() * 0.55) + 0.25;
+      const startY = 1.5 + rng.next() * 0.45;
+      mesh.position.set(baseX, startY, baseZ);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.castShadow = false; mesh.receiveShadow = true;
+      rec.group.add(mesh); // local to altar group (y=0 is room floor)
+      const fp = { mesh, t: -i * 0.09, dur: 1.7 + rng.next() * 0.8, startY, baseX, baseZ, rot0: rng.next() * Math.PI, landed: false };
+      mesh.visible = false;
+      rec.flutter.push(fp);
+    }
+  }
+
+  // Continuous darkness-punishment oppressive directional audio layer (independent of clapping):
+  // distant mourning cries, knocking inside walls, brass bell tolls, wood beams groaning, breathing right behind your neck.
+  let darkPressureSoundTimer = 6.0;
+  function updateDarkPressureSounds(dt) {
+    const g = ctx.game;
+    if (!g || !g.fullDark || g.phase === 'finale' || g.escaped) return;
+    darkPressureSoundTimer -= dt * (1 + (g.darkDread || 0) * 0.65);
+    if (darkPressureSoundTimer > 0) return;
+    const dr = g.darkDread || 0;
+    darkPressureSoundTimer = (7.5 - dr * 3.2) + rng.next() * (5.5 - dr * 2.0);
+    const player = ctx.player, pos = player.pos;
+    const phi = rng.pick([Math.PI + rng.range(-0.35, 0.35), rng.range(-Math.PI, Math.PI), rng.range(-0.4, 0.4)]);
+    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+    const dx = fx * Math.cos(phi) + rx * Math.sin(phi), dz = fz * Math.cos(phi) + rz * Math.sin(phi);
+    const kind = rng.next();
+    if (kind < 0.22) {
+      // Very close breathing behind your shoulder
+      const d = 1.15 + rng.next() * 0.4;
+      ctx.audio.playClip('breath_heavy', { pos: { x: pos.x - fx * d, y: pos.y + 1.5, z: pos.z - fz * d }, volume: 0.7, rate: 0.92, refDist: 1.2, rolloff: 1.5, tag: 'dark_neck_breath' });
+    } else if (kind < 0.42) {
+      // Mourning crying from down a corridor / upstairs
+      const d = 7 + rng.next() * 8;
+      ctx.audio.playClip(rng.chance(0.5) ? 'sob_cry' : 'sob_soft', { pos: { x: pos.x + dx * d, y: pos.y + 1.2, z: pos.z + dz * d }, volume: 0.85, rate: 0.9, refDist: 3.0, maxDist: 55, rolloff: 1.1, reverbSend: 0.8, tag: 'dark_mourning_cry' });
+    } else if (kind < 0.62) {
+      const d = 4 + rng.next() * 6;
+      ctx.audio.playClip('knock_wood', { pos: { x: pos.x + dx * d, y: pos.y + 1.1, z: pos.z + dz * d }, volume: 0.88, rate: 0.85, refDist: 2.2, maxDist: 45, tag: 'dark_wall_knock' });
+    } else if (kind < 0.8) {
+      const d = 3 + rng.next() * 5;
+      ctx.audio.playClip('wood_stress_2', { pos: { x: pos.x + dx * d, y: pos.y + 2.6, z: pos.z + dz * d }, volume: 0.8, rate: 0.75, refDist: 2.0, tag: 'dark_beam_creak' });
+    } else {
+      ctx.audio.playClip('brass_bell', { pos: { x: pos.x + dx * 6, y: pos.y + 1.6, z: pos.z + dz * 6 }, volume: 0.8, rate: 0.72, refDist: 2.5, maxDist: 50, tag: 'dark_brass_bell' });
+    }
   }
 
   // ---------------- Spawn & session scheduling ----------------
@@ -1040,12 +1230,15 @@ export function createAnomalySystem(ctx) {
 
     eventTimer = 4.5 + rng.next() * 3.0; // first spawn ~4.5-7.5s into full dark
     secondaryTimer = 15 + rng.next() * 8;
+    state.guaranteeRitualTried = 0; // reset guaranteed Chinese ritual altar placement per dark session
+    darkPressureSoundTimer = 4.5 + rng.next() * 3;
     if (g) g.anomaly = state;
     void info;
   }
 
   function cleanupAll(reason = 'exit') {
     landingTrace.clear();
+    localTimers.length = 0;
     const countBefore = activeRecords.length;
     let extraCleaned = 0;
     for (const rec of activeRecords) {
@@ -1077,8 +1270,8 @@ export function createAnomalySystem(ctx) {
     const nowT = g.playTime;
     if (nowT < (state.cooldowns.roomMutation || 0)) return;
     if (state.roomMutationThisSession >= 2) return;
-    const chance = state.sessionType === 'roomMutation' ? 1.0 : 0.45;
-    if (!rng.chance(chance)) { state.cooldowns.roomMutation = nowT + 35; return; }
+    const chance = state.sessionType === 'roomMutation' ? 1.0 : 0.8;
+    if (!rng.chance(chance)) { state.cooldowns.roomMutation = nowT + 24; return; }
     // Exclude foyer & tiny rooms where altar wouldn't fit naturally; try target room then nearby visited room
     const rec = room.role !== 'foyer' ? mutateRoom(room, apt, null, 'reenter') : null;
     if (!rec) {
@@ -1201,7 +1394,13 @@ export function createAnomalySystem(ctx) {
         return;
       }
 
-      // Strict activation rule: ONLY in fullDark (handlight off & no batteries)
+      // During caught-punishment maze (separate underground maze), pause main-building anomaly spawning cleanly
+      if (g.punishment && g.punishment.active) {
+        if (state.active || activeRecords.length) cleanupAll('punishment_maze');
+        return;
+      }
+
+      // Strict activation rule: ONLY in fullDark (flashlight unusable & sound-lamp lifetime exhausted)
       if (!g.fullDark) {
         if (state.active || activeRecords.length) cleanupAll('not_full_dark');
         return;
@@ -1210,9 +1409,20 @@ export function createAnomalySystem(ctx) {
       if (!state.active) enterSession({ fallbackTick: true });
 
       landingTrace.update(dt);
+      updateDarkPressureSounds(dt);
+
+      // Guaranteed Chinese ritual altar early in EVERY darkness-punishment session (中式恐怖元素真正起作用)
+      if (state.guaranteeRitualTried < 5 && g.fullDarkHoldTime >= 5 + state.guaranteeRitualTried * 6) {
+        state.guaranteeRitualTried++;
+        if (!activeRecords.some(r => r.type === 'roomMutation')) spawnRoomMutation(null, true);
+      }
+
+      const nowT = g.playTime;
+      for (let i = localTimers.length - 1; i >= 0; i--) {
+        if (nowT >= localTimers[i].at) { const fn = localTimers[i].fn; localTimers.splice(i, 1); try { fn(); } catch (e) { console.error('[ritual timer]', e); } }
+      }
 
       // ---- Per-type active update & lifecycle ----
-      const nowT = g.playTime;
       for (let i = activeRecords.length - 1; i >= 0; i--) {
         const rec = activeRecords[i];
         if (rec.isMeta) continue;
@@ -1220,6 +1430,7 @@ export function createAnomalySystem(ctx) {
         else if (rec.type === 'dualImage') updateDualImage(rec, dt);
         else if (rec.type === 'gaze') updateGaze(rec, dt);
         else if (rec.type === 'backroomsEntity') updateBackroomsEntity(rec, dt);
+        else if (rec.type === 'roomMutation') updateRitual(rec, dt);
         if (rec._done) {
           rec.cleanup();
           activeRecords.splice(i, 1);
