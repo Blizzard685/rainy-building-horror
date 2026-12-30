@@ -1,3 +1,4 @@
+import { finishSurface } from './wetNight.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildWall } from './builder.js';
@@ -23,6 +24,8 @@ export function buildBackrooms(ctx) {
   const brPanelMat = new THREE.MeshStandardMaterial({ map: getTex(ctx, 'wallpaper_decrepit', 0.58, 1.14), color: 0xa48c4a, roughness: 0.9, metalness: 0, emissive: 0x000000 });
   const brCarpetMat = new THREE.MeshStandardMaterial({ map: getTex(ctx, 'carpet_dirty'), color: 0xb5a26f, roughness: 0.96, metalness: 0, emissive: 0x000000 });
   const brCeilMat = new THREE.MeshStandardMaterial({ map: getTex(ctx, 'ceiling_interior'), color: 0xcabd92, roughness: 0.92, metalness: 0, emissive: 0x000000 });
+  for (const mat of [brWallMat, brPanelMat, brCeilMat]) finishSurface(mat, 'wall');
+  finishSurface(brCarpetMat, 'fibre');
   // Pure non-emissive unlit black void backing behind open portal doorway (never brightened into a visible wall by flashlight)
   const darkRecessMat = new THREE.MeshBasicMaterial({ color: 0x020202 });
 

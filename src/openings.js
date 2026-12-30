@@ -74,6 +74,19 @@ export function buildWindowAssembly(ctx, opts) {
     addSecurityCage(ctx, axis, outerFaceCoord, outsideDir, c, yBottom, w, h, { proj: 0.07, mat: 'rust' });
   }
 
+  // Towels clipped to selected south-facing security cages.
+  if (opts.laundry && axis === 'x' && outsideDir === 1 && bars) {
+    const rodY = yBottom + .94;
+    const rodZ = outerFaceCoord + .50;
+    B.addTube('pipeGalv', [c - .74, rodY, rodZ], [c + .74, rodY, rodZ], .012, 6);
+    for (const dx of [-.7, .7]) B.addTube('rust', [c+dx, rodY, rodZ], [c+dx, rodY, rodZ-.07], .01, 6);
+    for (const [dx, index, width, drop] of [[-.42, 1, .32, .61], [.06, 2, .42, .49], [.49, 3, .26, .68]]) {
+      const mat = ctx.materials.cloths[(index + Math.round(yBottom)) % 4];
+      B.addCloth(mat, c + dx, rodY + .008, rodZ + .023, width, drop, 0, { fold: .026, curl: -.03, phase: dx * 3 });
+      for (const sign of [-1, 1]) B.addBox('woodLight', c+dx+sign*width*.38, rodY, rodZ+.014, .015,.057,.038);
+    }
+  }
+
   // water rust drip below window sill on exterior
   addWallDecal(B, ctx.decalMats.stain, faceObj, c + rr(-0.15, 0.15), yBottom - 0.02 - rr(0.7, 1.5), w * rr(0.5, 0.95), rr(0.7, 1.5));
 

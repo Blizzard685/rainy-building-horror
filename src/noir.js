@@ -1,6 +1,4 @@
-import * as THREE from 'three';
 import courtyard from './art/courtyard.webp';
-import lime from './art/lime.webp';
 import { IMAGE_CREDITS as existing } from './generated/imageAssets.js';
 
 const original = {
@@ -12,26 +10,6 @@ export const IMAGE_CREDITS = {
   courtyard: { ...original, role: '雨夜院落主菜单底图' },
   lime: { ...original, role: '旧楼灰泥表面细节' }
 };
-
-// Shared detail layer in material UV space, independent of the light setup.
-// Keep the procedural maps and their original bump and roughness response.
-export function weatherSurfaces(materials) {
-  const texture = new THREE.TextureLoader().load(lime);
-  texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
-  texture.anisotropy = 4;
-  const surfaces = ['plaster', 'plasterDamp', 'dado', 'concrete', 'concreteWet',
-    'stairTop', 'exterior', 'exteriorWet', 'roomWhite', 'roomGreen', 'roomPink'];
-  for (const key of surfaces) {
-    materials[key].onBeforeCompile = shader => {
-      shader.uniforms.limeDetail = { value: texture };
-      shader.fragmentShader = 'uniform sampler2D limeDetail;\n' + shader.fragmentShader.replace(
-        '#include <map_fragment>', `#include <map_fragment>
-        vec3 wear = texture2D(limeDetail, vMapUv * 0.83).rgb;
-        float damp = texture2D(limeDetail, vMapUv * 0.31 + 0.37).g;
-        diffuseColor.rgb *= clamp((wear - 0.5) * 1.85 + damp * 0.72 + 0.41, 0.32, 1.16);`);
-    };
-  }
-}
 
 export function setupFront(overlay, startBtn) {
   overlay.style.backgroundImage = 'url("' + courtyard + '")';

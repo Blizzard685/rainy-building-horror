@@ -273,6 +273,8 @@ def process_images():
 # to IMAGE_ASSETS as well (that would duplicate the bytes in the HTML).
 # Source: OpenAI ImageGen, generated specifically for this project by Codex.
 # License: project-original artwork, as registered in ASSETS.md and src/noir.js.
+# src/wetNight.js reuses lime.webp for procedural wear (project-original,
+# OpenAI Codex). Tiles, rain streaks and puddles require no additional files.
 FRONT_ART = {"courtyard.webp": "雨夜院落主菜单底图", "lime.webp": "旧楼灰泥表面细节"}
 
 
